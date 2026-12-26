@@ -4,13 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" href="data:," />
-<title>Antlune WormMind 3D - C. elegans (302 нейрона)</title>
+<title>Antlune WormMind 3D - C. elegans (302 нейрона, OpenWorm)</title>
 <style>
   :root {
-    --bg: #0B0D10;
-    --panel: rgba(16, 20, 26, 0.86);
-    --border: rgba(217, 155, 67, 0.24);
-    --border-soft: rgba(255, 255, 255, 0.08);
+    --bg: #080B10;
+    --panel: rgba(13, 17, 23, 0.84);
+    --border: rgba(217, 155, 67, 0.26);
+    --border-soft: rgba(255, 255, 255, 0.09);
     --accent: #D99B43;
     --accent-dim: rgba(217, 155, 67, 0.16);
     --text: #E8ECF2;
@@ -30,89 +30,101 @@
 
   .topbar {
     position: fixed; top: 10px; left: 12px; right: 12px; z-index: 10;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
     background: var(--panel); border: 1px solid var(--border);
-    border-radius: 10px; padding: 8px 14px; backdrop-filter: blur(10px);
+    border-radius: 10px; padding: 7px 12px; backdrop-filter: blur(12px);
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
   .brand-dot {
     width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
+    box-shadow: 0 0 10px var(--accent); flex-shrink: 0;
   }
-  .brand h1 { font-size: 14px; font-weight: 600; letter-spacing: 0.3px; }
-  .brand span { color: var(--muted); font-size: 11px; }
-  .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .brand h1 { font-size: 13.5px; font-weight: 600; letter-spacing: 0.25px; white-space: nowrap; }
+  .brand span { color: var(--muted); font-size: 10.5px; white-space: nowrap; display: block; }
+  .controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .sep { width: 1px; height: 18px; background: var(--border-soft); margin: 0 2px; }
   .btn {
-    background: rgba(255,255,255,0.05); color: var(--text);
+    background: rgba(255,255,255,0.045); color: var(--text);
     border: 1px solid var(--border-soft); border-radius: 7px;
-    padding: 5px 10px; font-size: 11px; cursor: pointer;
-    transition: all 0.15s ease;
+    padding: 4px 8px; font-size: 11px; cursor: pointer;
+    transition: all 0.14s ease; white-space: nowrap;
   }
   .btn:hover { border-color: var(--accent); background: var(--accent-dim); }
   .btn.active { background: var(--accent); color: #0B0D10; border-color: var(--accent); font-weight: 600; }
+  .btn.pill { border-radius: 999px; padding: 4px 9px; font-size: 10.5px; }
+  .btn.pill.active { background: rgba(217, 155, 67, 0.22); color: #F5C97B; border-color: var(--accent); }
   .btn.warn { border-color: rgba(248,113,113,0.45); color: #FCA5A5; }
   .creator-badge {
     font-size: 10px; color: var(--muted); border-left: 1px solid var(--border-soft);
-    padding-left: 10px; white-space: nowrap;
+    padding-left: 8px; white-space: nowrap;
   }
   .creator-badge strong { color: var(--accent); font-weight: 600; }
 
   .panel-left {
-    position: fixed; top: 62px; left: 12px; bottom: 12px; width: 278px; z-index: 10;
-    display: flex; flex-direction: column; gap: 8px;
+    position: fixed; top: 60px; left: 12px; bottom: 12px; width: 264px; z-index: 10;
+    display: flex; flex-direction: column; gap: 7px;
     overflow-y: auto; pointer-events: auto;
   }
   .panel-right {
-    position: fixed; top: 62px; right: 12px; bottom: 12px; width: 310px; z-index: 10;
-    display: flex; flex-direction: column; gap: 8px;
+    position: fixed; top: 60px; right: 12px; bottom: 12px; width: 296px; z-index: 10;
+    display: flex; flex-direction: column; gap: 7px;
     pointer-events: auto;
   }
   .card {
     background: var(--panel); border: 1px solid var(--border-soft);
-    border-radius: 10px; padding: 10px 12px; backdrop-filter: blur(10px);
+    border-radius: 10px; padding: 9px 11px; backdrop-filter: blur(12px);
   }
   .card-title {
-    font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px;
-    color: var(--accent); font-weight: 600; margin-bottom: 8px;
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.7px;
+    color: var(--accent); font-weight: 600; margin-bottom: 7px;
     display: flex; justify-content: space-between; align-items: center;
   }
-  .trials-grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-  }
+  .trials-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .trial-btn {
     background: rgba(255,255,255,0.04); color: var(--text);
     border: 1px solid var(--border-soft); border-radius: 7px;
-    padding: 7px 8px; font-size: 11px; cursor: pointer; text-align: left;
-    transition: all 0.15s ease;
+    padding: 6px 7px; font-size: 10.5px; cursor: pointer; text-align: left;
+    transition: all 0.14s ease;
   }
   .trial-btn:hover { border-color: var(--accent); background: var(--accent-dim); }
-  .trial-btn.full { grid-column: span 2; text-align: center; color: var(--muted); }
-  .trial-note {
-    margin-top: 7px; font-size: 11px; color: var(--green); min-height: 15px;
-  }
+  .trial-btn.full { grid-column: 1 / -1; text-align: center; color: var(--muted); }
+  .trial-note { font-size: 10.5px; color: var(--green); margin-top: 6px; min-height: 14px; line-height: 1.35; }
 
-  .stat-grid {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  .worms-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+  .worm-chip {
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft);
+    color: var(--text); border-radius: 6px; padding: 4px 8px; font-size: 10.5px; cursor: pointer;
   }
+  .worm-chip.active { background: var(--accent); color: #0B0D10; border-color: var(--accent); font-weight: 600; }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .stat {
-    background: rgba(255,255,255,0.03); border-radius: 6px; padding: 6px 8px;
-    border: 1px solid rgba(255,255,255,0.04);
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 7px; padding: 5px 7px;
   }
-  .stat-lbl { font-size: 10px; color: var(--muted); }
-  .stat-val { font-size: 13px; font-weight: 600; margin-top: 2px; color: var(--text); }
+  .stat-lbl { font-size: 9.5px; color: var(--muted); margin-bottom: 2px; }
+  .stat-val { font-size: 11.5px; font-weight: 600; color: var(--text); }
   .stat-val.accent { color: var(--accent); }
 
-  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
-  .bar-lbl { width: 76px; font-size: 10px; color: var(--muted); }
-  .bar-track { flex: 1; height: 6px; background: rgba(255,255,255,0.07); border-radius: 4px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.2s ease; }
-  .bar-num { width: 32px; text-align: right; font-size: 10px; color: var(--text); }
+  .bar-row { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-lbl { width: 68px; font-size: 10.5px; color: var(--muted); }
+  .bar-track { flex: 1; height: 6px; background: rgba(255,255,255,0.07); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.2s ease; }
+  .bar-num { width: 32px; text-align: right; font-size: 10.5px; color: var(--text); font-variant-numeric: tabular-nums; }
 
   .neuron-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .chip {
-    background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3);
-    color: #BAE6FD; border-radius: 5px; padding: 2px 6px; font-size: 10px; font-family: monospace;
+  .n-chip {
+    background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.28);
+    color: #BAE6FD; border-radius: 5px; padding: 2px 6px; font-size: 10px;
+    font-variant-numeric: tabular-nums;
   }
+  .legend-row {
+    display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; padding-top: 6px;
+    border-top: 1px solid rgba(255,255,255,0.06); font-size: 9.5px; color: var(--muted);
+  }
+  .leg-item { display: flex; align-items: center; gap: 4px; }
+  .leg-dot { width: 7px; height: 7px; border-radius: 50%; }
 
   .chat-card { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .chat-log {
@@ -120,34 +132,37 @@
     padding-right: 4px; margin-bottom: 8px;
   }
   .msg {
-    padding: 7px 9px; border-radius: 8px; font-size: 11.5px; line-height: 1.42;
-    word-break: break-word;
+    border-radius: 8px; padding: 7px 9px; font-size: 11px; line-height: 1.42;
+    white-space: pre-wrap; word-break: break-word;
   }
-  .msg.user {
-    background: var(--accent-dim); border: 1px solid var(--border); align-self: flex-end; max-width: 90%;
-  }
-  .msg.worm {
-    background: rgba(255,255,255,0.05); border: 1px solid var(--border-soft); align-self: flex-start; max-width: 95%;
-  }
+  .msg.user { background: rgba(217, 155, 67, 0.16); border: 1px solid rgba(217, 155, 67, 0.35); align-self: flex-end; max-width: 92%; }
+  .msg.worm { background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.08); align-self: flex-start; max-width: 96%; }
   .msg-meta { font-size: 9.5px; color: var(--muted); margin-bottom: 3px; }
   .chat-input-row { display: flex; gap: 6px; }
   .chat-input {
-    flex: 1; background: rgba(0,0,0,0.35); color: var(--text);
+    flex: 1; background: rgba(255,255,255,0.05); color: var(--text);
     border: 1px solid var(--border-soft); border-radius: 7px;
-    padding: 7px 9px; font-size: 11.5px; outline: none;
+    padding: 6px 8px; font-size: 11.5px; outline: none;
   }
   .chat-input:focus { border-color: var(--accent); }
   .train-row {
-    display: flex; justify-content: space-between; align-items: center;
+    display: flex; align-items: center; justify-content: space-between;
     margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--border-soft);
     font-size: 10.5px; color: var(--muted);
   }
-  .worms-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+
+  .cam-bar {
+    position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); z-index: 10;
+    display: flex; align-items: center; gap: 5px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 999px; padding: 4px 7px; backdrop-filter: blur(12px);
+  }
+  .cam-lbl { font-size: 10px; color: var(--muted); padding: 0 5px; text-transform: uppercase; letter-spacing: 0.5px; }
   .hint-bottom {
-    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 9;
-    background: rgba(11,13,16,0.75); border: 1px solid var(--border-soft);
-    border-radius: 20px; padding: 4px 12px; font-size: 10.5px; color: var(--muted);
-    pointer-events: none;
+    position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 10;
+    background: rgba(10, 13, 18, 0.72); border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 999px; padding: 3px 12px; font-size: 10px; color: var(--muted);
+    pointer-events: none; white-space: nowrap;
   }
 </style>
 </head>
@@ -159,15 +174,20 @@
     <div class="brand-dot"></div>
     <div>
       <h1>Antlune WormMind 3D</h1>
-      <span>Caenorhabditis elegans: 302 нейрона, 95 мышц (OpenWorm / Cook et al. 2019)</span>
+      <span>Caenorhabditis elegans: 302 нейрона, 95 мышц (OpenWorm c302 / Cook et al. 2019)</span>
     </div>
   </div>
   <div class="controls">
+    <button id="btn-layer-cuticle" class="btn pill active">Кутикула</button>
+    <button id="btn-layer-muscles" class="btn pill active">Мышцы (95)</button>
+    <button id="btn-layer-neurons" class="btn pill active">Нейроны (302)</button>
+    <button id="btn-layer-organs" class="btn pill active">Органы</button>
+    <button id="btn-heat" class="btn pill active">Градиенты</button>
+    <div class="sep"></div>
+    <button id="btn-xray" class="btn">Рентген 302</button>
     <button id="btn-pause" class="btn">Пауза</button>
-    <button id="btn-xray" class="btn active">Рентген 302</button>
-    <button id="btn-heat" class="btn active">Градиенты</button>
-    <button id="btn-spawn-bio" class="btn">+ Червь 302 Био</button>
-    <button id="btn-spawn-sm" class="btn">+ Червь Сверхразум</button>
+    <button id="btn-spawn-bio" class="btn">+ Био</button>
+    <button id="btn-spawn-sm" class="btn">+ Сверхразум</button>
     <div class="creator-badge">Создатель: <strong>Rodion Farulev</strong></div>
   </div>
 </div>
@@ -217,6 +237,12 @@
   <div class="card">
     <div class="card-title"><span>Активные нейроны (302)</span></div>
     <div id="top-neurons" class="neuron-chips"></div>
+    <div class="legend-row">
+      <div class="leg-item"><span class="leg-dot" style="background:#38BDF8"></span>Сенсорные</div>
+      <div class="leg-item"><span class="leg-dot" style="background:#F5B041"></span>Интернейроны</div>
+      <div class="leg-item"><span class="leg-dot" style="background:#34D399"></span>Моторные</div>
+      <div class="leg-item"><span class="leg-dot" style="background:#F472B6"></span>Глоточные</div>
+    </div>
   </div>
 </div>
 
@@ -243,325 +269,1188 @@
   </div>
 </div>
 
+<div class="cam-bar">
+  <span class="cam-lbl">Камера</span>
+  <button class="btn pill active" data-cam="full">Всё тело</button>
+  <button class="btn pill" data-cam="head">Голова и глотка</button>
+  <button class="btn pill" data-cam="mid">Середина тела</button>
+  <button class="btn pill" data-cam="tail">Хвост</button>
+</div>
+
 <div class="hint-bottom">Вращение: перетаскивание мышью | Зум: колесо | Клик по червю: выбор | Shift+клик по агару: положить еду</div>
 
 <script src="/static/three.min.js"></script>
 <script>
 (function() {
+  "use strict";
+
   const wrap = document.getElementById("canvas-wrap");
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0B0D10);
-  scene.fog = new THREE.FogExp2(0x0B0D10, 0.0045);
+  scene.background = new THREE.Color(0x080B10);
+  scene.fog = new THREE.FogExp2(0x080B10, 0.0075);
 
-  const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.2, 400);
-  let camTheta = 0.65, camPhi = 0.82, camDist = 56.0;
-  const camTarget = new THREE.Vector3(0, 0, 0);
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.08, 260);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.98;
+  if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+  wrap.appendChild(renderer.domElement);
 
-  function updateCamera() {
+  // Camera state with presets and smooth macro follow
+  const CAM_PRESETS = {
+    full: { dist: 13.8, phi: 0.70, thetaOffset: 0.0, uFocus: 0.48 },
+    head: { dist: 3.5,  phi: 0.94, thetaOffset: 0.28, uFocus: 0.105 },
+    mid:  { dist: 4.1,  phi: 0.90, thetaOffset: 0.12, uFocus: 0.50 },
+    tail: { dist: 3.8,  phi: 0.88, thetaOffset: -0.22, uFocus: 0.86 },
+  };
+  let activeCamPreset = "full";
+  let camTheta = 0.75, camPhi = CAM_PRESETS.full.phi, camDist = CAM_PRESETS.full.dist;
+  let desiredDist = camDist, desiredPhi = camPhi;
+  const camTarget = new THREE.Vector3(0, 0.5, 0);
+  const desiredTarget = new THREE.Vector3(0, 0.5, 0);
+  let userHasOrbited = false;
+
+  function applyCamera() {
     camera.position.set(
       camTarget.x + camDist * Math.sin(camPhi) * Math.cos(camTheta),
       camTarget.y + camDist * Math.cos(camPhi),
       camTarget.z + camDist * Math.sin(camPhi) * Math.sin(camTheta)
     );
     camera.lookAt(camTarget);
+    // Slight horizontal view-offset to center the worm in the free space between left (264px) and right (296px) panels
+    const panelShiftPx = (296 - 264) * 0.5;
+    camera.setViewOffset(window.innerWidth, window.innerHeight, panelShiftPx, 0, window.innerWidth, window.innerHeight);
   }
-  updateCamera();
+  applyCamera();
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  wrap.appendChild(renderer.domElement);
-
-  // Scientific microscopy lighting
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.9);
+  // Studio 3-point + rim dark-field microscopy lighting
+  const hemi = new THREE.HemisphereLight(0x93c5fd, 0x060a12, 0.46);
   scene.add(hemi);
-  const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.15);
-  keyLight.position.set(28, 48, 24);
+  const keyLight = new THREE.DirectionalLight(0xfff2dc, 0.96);
+  keyLight.position.set(16, 28, 14);
   scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
-  rimLight.position.set(-30, 18, -28);
+  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.92);
+  rimLight.position.set(-22, 10, -18);
   scene.add(rimLight);
+  const warmBounce = new THREE.DirectionalLight(0xd99b43, 0.36);
+  warmBounce.position.set(6, -12, 10);
+  scene.add(warmBounce);
 
-  // Agar Petri Dish
-  const DISH_R = 40.0;
-  const agarGeo = new THREE.CylinderGeometry(DISH_R, DISH_R, 1.2, 72);
-  const agarMat = new THREE.MeshPhongMaterial({
-    color: 0x131922, specular: 0x2a3a4d, shininess: 45, transparent: true, opacity: 0.94
-  });
-  const agarMesh = new THREE.Mesh(agarGeo, agarMat);
-  agarMesh.position.y = -0.62;
-  scene.add(agarMesh);
-
-  // Subtle millimeter concentric rings on agar
-  for (const r of [10, 20, 30, 40]) {
-    const ringGeo = new THREE.RingGeometry(r - 0.06, r + 0.06, 80);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: r === 40 ? 0xD99B43 : 0x2a3647,
-      side: THREE.DoubleSide, transparent: true, opacity: r === 40 ? 0.55 : 0.32
-    });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.01;
-    scene.add(ring);
-  }
-
-  // Glass petri wall
-  const rimGeo = new THREE.CylinderGeometry(DISH_R + 0.4, DISH_R + 0.4, 3.2, 72, 1, true);
-  const rimMat = new THREE.MeshPhongMaterial({
-    color: 0x94a3b8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, shininess: 120
-  });
-  const rimMesh = new THREE.Mesh(rimGeo, rimMat);
-  rimMesh.position.y = 1.1;
-  scene.add(rimMesh);
-
-  // Chemical gradient heatmap overlays
-  const heatGroup = new THREE.Group();
-  scene.add(heatGroup);
-
-  function makeRadialTexture(innerRgba, outerRgba) {
+  // Procedural microscopy textures
+  function makeCuticleBumpTexture() {
     const c = document.createElement("canvas");
-    c.width = 256; c.height = 256;
+    c.width = 512; c.height = 256;
     const ctx = c.getContext("2d");
-    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 126);
-    g.addColorStop(0.0, innerRgba);
-    g.addColorStop(0.45, innerRgba.replace(/[0-9.]+[)]$/, "0.32)"));
-    g.addColorStop(1.0, outerRgba);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#808080";
+    ctx.fillRect(0, 0, 512, 256);
+    // Fine circumferential annuli (transverse rings along U)
+    for (let x = 0; x < 512; x += 4) {
+      const g = ctx.createLinearGradient(x, 0, x + 4, 0);
+      g.addColorStop(0.0, "#5c5c5c");
+      g.addColorStop(0.45, "#b8b8b8");
+      g.addColorStop(1.0, "#626262");
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 0, 4, 256);
+    }
+    // Lateral alae longitudinal ridges (top and bottom of V = 0.25 and 0.75)
+    for (const yCenter of [64, 192]) {
+      const rg = ctx.createLinearGradient(0, yCenter - 8, 0, yCenter + 8);
+      rg.addColorStop(0.0, "rgba(255,255,255,0)");
+      rg.addColorStop(0.35, "rgba(245,245,245,0.45)");
+      rg.addColorStop(0.5, "rgba(90,90,90,0.4)");
+      rg.addColorStop(0.65, "rgba(245,245,245,0.45)");
+      rg.addColorStop(1.0, "rgba(255,255,255,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, yCenter - 8, 512, 16);
+    }
     const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 1);
     return tex;
   }
 
+  function makeMuscleStripeTexture() {
+    const c = document.createElement("canvas");
+    c.width = 128; c.height = 64;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#d4d4d4";
+    ctx.fillRect(0, 0, 128, 64);
+    // Oblique sarcomere striations characteristic of C. elegans body-wall muscles
+    ctx.strokeStyle = "#8a8a8a";
+    ctx.lineWidth = 2.2;
+    for (let x = -64; x < 192; x += 8) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 28, 64);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function makeAgarReticleTexture() {
+    const c = document.createElement("canvas");
+    c.width = 1024; c.height = 1024;
+    const ctx = c.getContext("2d");
+    // Dark-field DIC agar base
+    const bg = ctx.createRadialGradient(512, 512, 40, 512, 512, 512);
+    bg.addColorStop(0.0, "#0b111a");
+    bg.addColorStop(0.65, "#070b12");
+    bg.addColorStop(1.0, "#04070c");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1024, 1024);
+
+    // Subtle 100 um microscopy grid (dish diameter = 80 units = 8 mm -> 100 um = 12.8 px)
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.045)";
+    ctx.lineWidth = 1;
+    const stepMinor = 12.8;
+    for (let p = 0; p <= 1024; p += stepMinor) {
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 1024); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(1024, p); ctx.stroke();
+    }
+    // 1 mm major grid lines
+    ctx.strokeStyle = "rgba(217, 155, 67, 0.085)";
+    ctx.lineWidth = 1.2;
+    for (let p = 0; p <= 1024; p += 128) {
+      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 1024); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(1024, p); ctx.stroke();
+    }
+    // Concentric millimeter rings
+    for (const rPx of [128, 256, 384, 496]) {
+      ctx.beginPath();
+      ctx.arc(512, 512, rPx, 0, Math.PI * 2);
+      ctx.strokeStyle = rPx === 496 ? "rgba(217, 155, 67, 0.42)" : "rgba(148, 163, 184, 0.13)";
+      ctx.lineWidth = rPx === 496 ? 2.5 : 1.1;
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeRadialTexture(innerRgba, outerRgba, stipple) {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext("2d");
+    const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 124);
+    g.addColorStop(0.0, innerRgba);
+    g.addColorStop(0.5, innerRgba.replace(/[0-9.]+[)]$/, "0.24)"));
+    g.addColorStop(1.0, outerRgba);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    if (stipple) {
+      for (let i = 0; i < 420; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const rr = Math.sqrt(Math.random()) * 112;
+        const x = 128 + Math.cos(a) * rr;
+        const y = 128 + Math.sin(a) * rr;
+        ctx.fillStyle = "rgba(110, 231, 183, " + (0.06 + 0.12 * (1 - rr / 115)).toFixed(3) + ")";
+        ctx.beginPath();
+        ctx.arc(x, y, 0.8 + Math.random() * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    return new THREE.CanvasTexture(c);
+  }
+
+  const cuticleBumpTex = makeCuticleBumpTexture();
+  const muscleStripeTex = makeMuscleStripeTexture();
+
+  // Agar Petri Dish
+  const DISH_R = 40.0;
+  const agarGeo = new THREE.CylinderGeometry(DISH_R, DISH_R, 1.0, 96);
+  const agarMat = new THREE.MeshStandardMaterial({
+    map: makeAgarReticleTexture(),
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  const agarMesh = new THREE.Mesh(agarGeo, agarMat);
+  agarMesh.position.y = -0.51;
+  scene.add(agarMesh);
+
+  // Glass petri wall
+  const rimGeo = new THREE.CylinderGeometry(DISH_R + 0.35, DISH_R + 0.35, 2.8, 96, 1, true);
+  const rimMat = new THREE.MeshPhysicalMaterial({
+    color: 0x94a3b8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, roughness: 0.12, clearcoat: 1.0
+  });
+  const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+  rimMesh.position.y = 0.9;
+  scene.add(rimMesh);
+
+  // Chemical / thermal gradient overlays
+  const heatGroup = new THREE.Group();
+  scene.add(heatGroup);
+
   const foodGrad = new THREE.Mesh(
-    new THREE.PlaneGeometry(42, 42),
+    new THREE.PlaneGeometry(40, 40),
     new THREE.MeshBasicMaterial({
-      map: makeRadialTexture("rgba(52, 211, 153, 0.55)", "rgba(52, 211, 153, 0.0)"),
+      map: makeRadialTexture("rgba(52, 211, 153, 0.42)", "rgba(52, 211, 153, 0.0)", false),
       transparent: true, depthWrite: false
     })
   );
   foodGrad.rotation.x = -Math.PI / 2;
-  foodGrad.position.y = 0.03;
+  foodGrad.position.y = 0.015;
   heatGroup.add(foodGrad);
 
-  // Dense bacterial lawn disc (E. coli OP50)
   const foodLawn = new THREE.Mesh(
-    new THREE.CircleGeometry(8.5, 48),
-    new THREE.MeshBasicMaterial({ color: 0x34D399, transparent: true, opacity: 0.16, depthWrite: false })
+    new THREE.CircleGeometry(8.5, 64),
+    new THREE.MeshBasicMaterial({
+      map: makeRadialTexture("rgba(110, 231, 183, 0.34)", "rgba(52, 211, 153, 0.0)", true),
+      transparent: true, depthWrite: false
+    })
   );
   foodLawn.rotation.x = -Math.PI / 2;
-  foodLawn.position.y = 0.04;
+  foodLawn.position.y = 0.025;
   heatGroup.add(foodLawn);
 
   const toxinMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(24, 24),
     new THREE.MeshBasicMaterial({
-      map: makeRadialTexture("rgba(248, 113, 113, 0.65)", "rgba(248, 113, 113, 0.0)"),
+      map: makeRadialTexture("rgba(248, 113, 113, 0.50)", "rgba(248, 113, 113, 0.0)", false),
       transparent: true, depthWrite: false
     })
   );
   toxinMesh.rotation.x = -Math.PI / 2;
-  toxinMesh.position.y = 0.05;
+  toxinMesh.position.y = 0.02;
   toxinMesh.visible = false;
   heatGroup.add(toxinMesh);
 
-  // Thermal gradient overlay
   const thermalCanvas = document.createElement("canvas");
   thermalCanvas.width = 256; thermalCanvas.height = 64;
   const tctx = thermalCanvas.getContext("2d");
   const tg = tctx.createLinearGradient(0, 0, 256, 0);
   tg.addColorStop(0.0, "rgba(56, 189, 248, 0.28)");
-  tg.addColorStop(0.5, "rgba(52, 211, 153, 0.12)");
-  tg.addColorStop(1.0, "rgba(251, 146, 60, 0.28)");
+  tg.addColorStop(0.5, "rgba(52, 211, 153, 0.05)");
+  tg.addColorStop(1.0, "rgba(248, 113, 113, 0.28)");
   tctx.fillStyle = tg;
   tctx.fillRect(0, 0, 256, 64);
   const thermalMesh = new THREE.Mesh(
-    new THREE.CircleGeometry(DISH_R - 0.5, 64),
+    new THREE.CircleGeometry(DISH_R - 0.5, 72),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(thermalCanvas), transparent: true, depthWrite: false })
   );
   thermalMesh.rotation.x = -Math.PI / 2;
-  thermalMesh.position.y = 0.025;
+  thermalMesh.position.y = 0.018;
   thermalMesh.visible = false;
   heatGroup.add(thermalMesh);
 
-  // Nematode 3D Mesh Builder (translucent cuticle + pharynx + gut + agar trail)
-  const N_NODES = 29;
-  const RAD_SEGS = 14;
-  let showXray = true;
-  let showHeat = true;
-  let topology = null;
-  let latestState = null;
-  const wormVisuals = new Map();
+  // Layer visibility state
+  const layers = {
+    cuticle: true,
+    muscles: true,
+    neurons: true,
+    organs: true,
+    heat: true,
+    xray: false,
+  };
+
+  // Biological C. elegans body radius profile (max radius ~ 0.50 scene units for lush macro detail)
+  const MAX_BODY_R = 0.50;
+  const BODY_Y = MAX_BODY_R * 1.04;
 
   function nematodeRadius(u) {
-    // Authentic C. elegans 20:1 slender tapered profile (length = 10.0, max radius = 0.26)
-    if (u < 0.06) return 0.06 + (u / 0.06) * 0.14;
-    if (u < 0.18) return 0.20 + ((u - 0.06) / 0.12) * 0.06;
-    if (u < 0.74) return 0.26;
-    // Pointed tail taper
-    const t = (u - 0.74) / 0.26;
-    return Math.max(0.018, 0.26 * Math.pow(1.0 - t, 1.35));
+    if (u <= 0.0) return 0.03;
+    if (u < 0.045) {
+      // Rounded anterior lips / buccal tip
+      const t = u / 0.045;
+      return MAX_BODY_R * (0.14 + 0.36 * Math.pow(t, 0.58));
+    }
+    if (u < 0.18) {
+      // Pharynx & head region widening
+      const t = (u - 0.045) / 0.135;
+      return MAX_BODY_R * (0.50 + 0.44 * (0.5 - 0.5 * Math.cos(Math.PI * t)));
+    }
+    if (u < 0.76) {
+      // Full adult hermaphrodite mid-body (slight fullness around vulva/uterus u=0.50)
+      const bulge = Math.sin(Math.PI * (u - 0.18) / 0.58);
+      return MAX_BODY_R * (0.94 + 0.08 * bulge);
+    }
+    // Finely tapered whip-like tail
+    const t = Math.min(1.0, (u - 0.76) / 0.24);
+    return MAX_BODY_R * Math.max(0.035, 0.94 * Math.pow(1.0 - t, 1.55));
   }
 
-  function createWormVisual(id, mode) {
-    const group = new THREE.Group();
+  // Two-bulb muscular pharynx radius profile (u in [0.014, 0.174])
+  function pharynxRadius(u) {
+    const t = (u - 0.014) / 0.160;
+    if (t < 0 || t > 1) return 0.02;
+    // Buccal tube (0..0.12), Procorpus (0.12..0.38), Metacorpus bulb (0.38..0.58), Isthmus (0.58..0.76), Terminal bulb (0.76..1.0)
+    const procorpus = 0.25 * Math.exp(-Math.pow((t - 0.26) / 0.18, 2));
+    const metacorpus = 0.42 * Math.exp(-Math.pow((t - 0.48) / 0.11, 2));
+    const isthmus = 0.15;
+    const terminal = 0.50 * Math.exp(-Math.pow((t - 0.87) / 0.105, 2));
+    const rNorm = Math.max(isthmus, procorpus, metacorpus, terminal);
+    const endTaper = Math.sin(Math.PI * Math.min(1, Math.max(0, t)));
+    return nematodeRadius(u) * Math.min(0.68, rNorm * (0.55 + 0.45 * Math.pow(endTaper, 0.35)));
+  }
 
-    // 1. Translucent outer cuticle tube
-    const vertCount = N_NODES * (RAD_SEGS + 1);
-    const positions = new Float32Array(vertCount * 3);
+  // Custom elongated rhomboid-spindle geometry for the 95 striated body-wall muscle cells
+  function createSpindleMuscleGeometry() {
+    const geo = new THREE.BufferGeometry();
+    // 5 cross-sectional rings along Z (-0.5..+0.5) forming a flattened diamond spindle
+    const stations = [
+      { z: -0.50, w: 0.01, h: 0.01 },
+      { z: -0.25, w: 0.36, h: 0.16 },
+      { z:  0.00, w: 0.50, h: 0.22 },
+      { z:  0.25, w: 0.36, h: 0.16 },
+      { z:  0.50, w: 0.01, h: 0.01 },
+    ];
+    const rad = 8;
+    const verts = [];
+    const uvs = [];
     const indices = [];
-    for (let i = 0; i < N_NODES - 1; i++) {
-      for (let j = 0; j < RAD_SEGS; j++) {
-        const a = i * (RAD_SEGS + 1) + j;
-        const b = (i + 1) * (RAD_SEGS + 1) + j;
-        const c = (i + 1) * (RAD_SEGS + 1) + (j + 1);
-        const d = i * (RAD_SEGS + 1) + (j + 1);
+    for (let i = 0; i < stations.length; i++) {
+      const st = stations[i];
+      for (let j = 0; j <= rad; j++) {
+        const a = (j / rad) * Math.PI * 2;
+        verts.push(Math.cos(a) * st.w, Math.sin(a) * st.h, st.z);
+        uvs.push(i / (stations.length - 1), j / rad);
+      }
+    }
+    const stride = rad + 1;
+    for (let i = 0; i < stations.length - 1; i++) {
+      for (let j = 0; j < rad; j++) {
+        const a = i * stride + j;
+        const b = (i + 1) * stride + j;
+        const c = (i + 1) * stride + j + 1;
+        const d = i * stride + j + 1;
         indices.push(a, b, d, b, c, d);
       }
     }
-    const bodyGeo = new THREE.BufferGeometry();
-    bodyGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    bodyGeo.setIndex(indices);
-    const bodyMat = new THREE.MeshPhongMaterial({
-      color: mode === "supermind" ? 0xf5d0a9 : 0xdbe7f0,
-      emissive: mode === "supermind" ? 0x3b2308 : 0x0f1c2b,
-      specular: 0xffffff,
-      shininess: 95,
-      transparent: true,
-      opacity: 0.38,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
-    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-    bodyMesh.userData.wormId = id;
-    group.add(bodyMesh);
-
-    // 2. Internal gut / intestine core (warm translucent amber)
-    const gutPositions = new Float32Array(vertCount * 3);
-    const gutGeo = new THREE.BufferGeometry();
-    gutGeo.setAttribute("position", new THREE.BufferAttribute(gutPositions, 3));
-    gutGeo.setIndex(indices);
-    const gutMat = new THREE.MeshPhongMaterial({
-      color: 0xD99B43, emissive: 0x4a2f0c, transparent: true, opacity: 0.34, depthWrite: false
-    });
-    const gutMesh = new THREE.Mesh(gutGeo, gutMat);
-    group.add(gutMesh);
-
-    // 3. Bilobed muscular pharynx (metacorpus + pulsing terminal bulb)
-    const bulbMat = new THREE.MeshPhongMaterial({
-      color: 0xfde68a, emissive: 0x78350f, transparent: true, opacity: 0.85
-    });
-    const metaBulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), bulbMat);
-    const termBulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), bulbMat);
-    group.add(metaBulb, termBulb);
-
-    // 4. Sinusoidal crawling track in agar
-    const trailMax = 90;
-    const trailPos = new Float32Array(trailMax * 3);
-    const trailGeo = new THREE.BufferGeometry();
-    trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
-    trailGeo.setDrawRange(0, 0);
-    const trailLine = new THREE.Line(
-      trailGeo,
-      new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.45 })
-    );
-    scene.add(trailLine);
-
-    scene.add(group);
-    return { id, group, bodyMesh, bodyGeo, gutGeo, metaBulb, termBulb, trailLine, trailGeo };
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
   }
 
-  function updateTubeGeometry(geo, spine, radiusScale, uStart, uEnd) {
+  const sharedMuscleGeo = createSpindleMuscleGeometry();
+  const sharedSomaGeo = new THREE.SphereGeometry(1.0, 10, 8);
+  const sharedIntCellGeo = new THREE.SphereGeometry(1.0, 12, 10);
+  const sharedGranuleGeo = new THREE.SphereGeometry(1.0, 6, 5);
+  const sharedEggGeo = new THREE.SphereGeometry(1.0, 14, 10);
+  const sharedGrinderGeo = new THREE.ConeGeometry(0.045, 0.13, 3);
+
+  // Build reusable deformable tube BufferGeometry
+  function createDeformableTubeGeo(nLong, nRad) {
+    const vCount = (nLong + 1) * (nRad + 1);
+    const pos = new Float32Array(vCount * 3);
+    const norm = new Float32Array(vCount * 3);
+    const uv = new Float32Array(vCount * 2);
+    const idx = [];
+    for (let i = 0; i <= nLong; i++) {
+      const u = i / nLong;
+      for (let j = 0; j <= nRad; j++) {
+        const k = i * (nRad + 1) + j;
+        uv[k * 2] = u;
+        uv[k * 2 + 1] = j / nRad;
+      }
+    }
+    for (let i = 0; i < nLong; i++) {
+      for (let j = 0; j < nRad; j++) {
+        const a = i * (nRad + 1) + j;
+        const b = (i + 1) * (nRad + 1) + j;
+        const c = (i + 1) * (nRad + 1) + j + 1;
+        const d = i * (nRad + 1) + j + 1;
+        idx.push(a, d, b, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(norm, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.userData = { nLong, nRad };
+    return geo;
+  }
+
+  // Smooth Catmull-Rom spine sampler in XZ agar plane -> Bishop frame (px, py, pz, tx, tz, nx, nz)
+  function sampleSpineFrame(spine, u) {
+    const n = spine.length;
+    if (n < 2) return { x: 0, y: BODY_Y, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 };
+    const f = Math.max(0, Math.min(n - 1.0001, u * (n - 1)));
+    const i1 = Math.floor(f);
+    const t = f - i1;
+    const i0 = Math.max(0, i1 - 1);
+    const i2 = Math.min(n - 1, i1 + 1);
+    const i3 = Math.min(n - 1, i1 + 2);
+    const p0 = spine[i0], p1 = spine[i1], p2 = spine[i2], p3 = spine[i3];
+    const t2 = t * t, t3 = t2 * t;
+    // Catmull-Rom position
+    const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+    const z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+    // Analytical derivative for smooth tangent
+    let tx = 0.5 * ((-p0[0] + p2[0]) + 2 * (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t + 3 * (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t2);
+    let tz = 0.5 * ((-p0[1] + p2[1]) + 2 * (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t + 3 * (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t2);
+    const len = Math.hypot(tx, tz) || 1.0;
+    tx /= len; tz /= len;
+    // Dorsoventral normal in horizontal agar plane (C. elegans crawls on its side!)
+    const nx = -tz;
+    const nz = tx;
+    return { x, y: BODY_Y, z, tx, tz, nx, nz };
+  }
+
+  // Convert body-local (u, dv, lr) where dv, lr in [-1, 1] are fractions of local body radius into 3D world coords
+  function localToWorld(spine, u, dv, lr, outVec) {
+    const fr = sampleSpineFrame(spine, u);
+    const r = nematodeRadius(u);
+    outVec.set(
+      fr.x + fr.nx * (dv * r),
+      fr.y + (lr * r),
+      fr.z + fr.nz * (dv * r)
+    );
+    return fr;
+  }
+
+  function updateTubeAlongSpine(geo, spine, uStart, uEnd, radiusFn, offsetFn) {
+    const { nLong, nRad } = geo.userData;
     const pos = geo.attributes.position.array;
-    let ptr = 0;
-    for (let i = 0; i < N_NODES; i++) {
-      const u = i / (N_NODES - 1);
-      const p = spine[i];
-      const pPrev = spine[Math.max(0, i - 1)];
-      const pNext = spine[Math.min(N_NODES - 1, i + 1)];
-      let tx = pNext[0] - pPrev[0];
-      let tz = pNext[1] - pPrev[1];
-      const len = Math.hypot(tx, tz) || 1.0;
-      tx /= len; tz /= len;
-      const nx = -tz, nz = tx;
-
-      let r = nematodeRadius(u) * radiusScale;
-      if (u < uStart || u > uEnd) r = 0.005;
-      const yCenter = 0.28;
-
-      for (let j = 0; j <= RAD_SEGS; j++) {
-        const ang = (j / RAD_SEGS) * Math.PI * 2.0;
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        pos[ptr++] = p[0] + nx * (ca * r);
-        pos[ptr++] = yCenter + sa * r;
-        pos[ptr++] = p[1] + nz * (ca * r);
+    const norm = geo.attributes.normal.array;
+    for (let i = 0; i <= nLong; i++) {
+      const s = i / nLong;
+      const u = uStart + (uEnd - uStart) * s;
+      const fr = sampleSpineFrame(spine, u);
+      const r = radiusFn(u, s);
+      let offDv = 0, offLr = 0;
+      if (offsetFn) {
+        const o = offsetFn(u, s);
+        offDv = o[0]; offLr = o[1];
+      }
+      const cx = fr.x + fr.nx * offDv;
+      const cy = fr.y + offLr;
+      const cz = fr.z + fr.nz * offDv;
+      for (let j = 0; j <= nRad; j++) {
+        const ang = (j / nRad) * Math.PI * 2;
+        const ca = Math.cos(ang); // dorsoventral
+        const sa = Math.sin(ang); // left-right (+Y)
+        const wx = fr.nx * ca;
+        const wy = sa;
+        const wz = fr.nz * ca;
+        const k = (i * (nRad + 1) + j) * 3;
+        pos[k]     = cx + wx * r;
+        pos[k + 1] = cy + wy * r;
+        pos[k + 2] = cz + wz * r;
+        norm[k]     = wx;
+        norm[k + 1] = wy;
+        norm[k + 2] = wz;
       }
     }
     geo.attributes.position.needsUpdate = true;
-    geo.computeVertexNormals();
+    geo.attributes.normal.needsUpdate = true;
   }
 
-  // X-ray 302-neuron glowing point cloud for selected worm
-  const xrayGeo = new THREE.BufferGeometry();
-  const xrayPos = new Float32Array(302 * 3);
-  const xrayCol = new Float32Array(302 * 3);
-  xrayGeo.setAttribute("position", new THREE.BufferAttribute(xrayPos, 3));
-  xrayGeo.setAttribute("color", new THREE.BufferAttribute(xrayCol, 3));
-  const xrayPoints = new THREE.Points(
-    xrayGeo,
-    new THREE.PointsMaterial({
-      size: 0.58, vertexColors: true, transparent: true, opacity: 0.95,
-      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false
-    })
-  );
-  xrayPoints.renderOrder = 10;
-  scene.add(xrayPoints);
-
-  function sampleSpine(spine, u) {
-    const f = Math.max(0, Math.min(1, u)) * (spine.length - 1);
-    const i0 = Math.floor(f);
-    const i1 = Math.min(spine.length - 1, i0 + 1);
-    const t = f - i0;
-    const x = spine[i0][0] * (1 - t) + spine[i1][0] * t;
-    const z = spine[i0][1] * (1 - t) + spine[i1][1] * t;
-    const pPrev = spine[Math.max(0, i0 - 1)];
-    const pNext = spine[Math.min(spine.length - 1, i1 + 1)];
-    let tx = pNext[0] - pPrev[0], tz = pNext[1] - pPrev[1];
-    const len = Math.hypot(tx, tz) || 1.0;
-    tx /= len; tz /= len;
-    return { x, z, nx: -tz, nz: tx };
-  }
-
-  function updateXray(worm) {
-    xrayPoints.visible = showXray && !!topology && !!worm && !!worm.xray_activity;
-    if (!xrayPoints.visible) return;
-    const pos = xrayGeo.attributes.position.array;
-    const col = xrayGeo.attributes.color.array;
-    const spine = worm.spine;
-    const acts = worm.xray_activity;
-    const tpos = topology.positions;
-    const n = Math.min(302, tpos.length, acts.length);
-
-    for (let i = 0; i < n; i++) {
-      const u = tpos[i][0];
-      const dv = tpos[i][1];
-      const lr = tpos[i][2];
-      const s = sampleSpine(spine, u);
-      const r = nematodeRadius(u) * 0.72;
-      pos[i * 3]     = s.x + s.nx * (dv * r);
-      pos[i * 3 + 1] = 0.28 + lr * r * 0.75;
-      pos[i * 3 + 2] = s.z + s.nz * (dv * r);
-
-      const a = acts[i] / 100.0;
-      // Resting cyan -> active ochre -> firing bright gold
-      col[i * 3]     = 0.15 + 0.85 * a;
-      col[i * 3 + 1] = 0.55 + 0.35 * a;
-      col[i * 3 + 2] = Math.max(0.1, 0.95 - 0.75 * a);
+  // Parse muscle name (e.g. dBWML12, vBWMR3) into exact quadrant & longitudinal coordinate
+  function parseMuscleLayout(muscleNames) {
+    const list = [];
+    const total = muscleNames && muscleNames.length ? muscleNames.length : 95;
+    for (let idx = 0; idx < total; idx++) {
+      const name = (muscleNames && muscleNames[idx]) ? muscleNames[idx] : ("dBWML" + ((idx % 24) + 1));
+      const isDorsal = name.startsWith("d") || name.includes("DL") || name.includes("DR");
+      const isLeft = name.includes("L");
+      const m = name.match(/(d+)$/);
+      const num = m ? parseInt(m[1], 10) : ((idx % 24) + 1);
+      const maxInRow = (!isDorsal && isLeft) ? 23 : 24;
+      const u = 0.055 + ((num - 1) / Math.max(1, maxInRow - 1)) * 0.875;
+      // Interleaved double-row angle inside each quadrant (authentic C. elegans staggered sarcomeres)
+      const stagger = (num % 2 === 0) ? 0.56 : 0.86; // radians from dorsal/ventral midline (~32 deg and ~49 deg)
+      let ang = isDorsal ? stagger : (Math.PI - stagger);
+      if (!isLeft) ang = -ang;
+      list.push({ name, idx, isDorsal, isLeft, num, u, ang });
     }
-    xrayGeo.attributes.position.needsUpdate = true;
-    xrayGeo.attributes.color.needsUpdate = true;
+    return list;
   }
 
-  // Mouse Orbit + Pick Worm + Shift-Click Drop Food
+  // Global connectome & OpenWorm 3D anatomy data
+  let topology = null;
+  let openworm3d = null;
+  let muscleLayout = parseMuscleLayout(null);
+  let resolvedSomata = null;      // Array(302) of { u, dv, lr, r, role }
+  let resolvedPolylines = null;   // Array of { neuronIdx, role, pts: [[u,dv,lr], ...] }
+
+  function rebuildResolvedAnatomy() {
+    if (!topology) return;
+    muscleLayout = parseMuscleLayout(topology.muscle_names);
+    const n = topology.names.length;
+    const nameToIdx = {};
+    resolvedSomata = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const nm = topology.names[i];
+      nameToIdx[nm] = i;
+      const role = topology.roles[i] || 1;
+      if (openworm3d && openworm3d.somata && openworm3d.somata[nm]) {
+        const s = openworm3d.somata[nm];
+        resolvedSomata[i] = {
+          u: s[0], dv: s[1], lr: s[2],
+          r: 0.017 + Math.min(4.2, Math.max(1.5, s[3])) * 0.0052,
+          role,
+        };
+      } else {
+        const p = topology.positions[i] || [0.5, 0, 0];
+        resolvedSomata[i] = {
+          u: Math.max(0.02, Math.min(0.98, p[0])),
+          dv: Math.max(-0.85, Math.min(0.85, p[1] * 2.2)),
+          lr: Math.max(-0.85, Math.min(0.85, p[2] * 2.2)),
+          r: 0.025,
+          role,
+        };
+      }
+    }
+    resolvedPolylines = [];
+    if (openworm3d && openworm3d.polylines) {
+      for (const pl of openworm3d.polylines) {
+        const ni = nameToIdx[pl.n];
+        if (ni === undefined) continue;
+        const subPts = [];
+        for (let k = 0; k < pl.p.length; k++) {
+          const cur = pl.p[k];
+          if (k > 0) {
+            const prev = pl.p[k - 1];
+            const du = Math.abs(cur[0] - prev[0]);
+            if (du > 0.035) {
+              const steps = Math.min(18, Math.ceil(du / 0.03));
+              for (let s = 1; s < steps; s++) {
+                const t = s / steps;
+                subPts.push([
+                  prev[0] + (cur[0] - prev[0]) * t,
+                  prev[1] + (cur[1] - prev[1]) * t,
+                  prev[2] + (cur[2] - prev[2]) * t,
+                ]);
+              }
+            }
+          }
+          subPts.push(cur);
+        }
+        resolvedPolylines.push({ neuronIdx: ni, role: topology.roles[ni] || 1, pts: subPts });
+      }
+    }
+    // Re-initialize any existing worm visuals to pick up real OpenWorm polylines
+    for (const wv of wormVisuals.values()) {
+      attachOpenWormNeurites(wv);
+    }
+  }
+
+  const ROLE_COLORS = [
+    new THREE.Color(0x00D4FF), // 0: sensory (vivid ice-cyan)
+    new THREE.Color(0xFFB020), // 1: interneuron (vivid mineral gold)
+    new THREE.Color(0x10E89A), // 2: motor (vivid bio-emerald)
+    new THREE.Color(0xF43F9E), // 3: pharyngeal (vivid rose-magenta)
+  ];
+
+  // Worm visual registry
+  const wormVisuals = new Map();
+  const tmpMat = new THREE.Matrix4();
+  const tmpPos = new THREE.Vector3();
+  const tmpScale = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+  const tmpBasisX = new THREE.Vector3();
+  const tmpBasisY = new THREE.Vector3();
+  const tmpBasisZ = new THREE.Vector3();
+  const tmpColor = new THREE.Color();
+  const cMuscleRest = new THREE.Color(0x8c423c);
+  const cMuscleRelax = new THREE.Color(0x1f536e);
+  const cMuscleContract = new THREE.Color(0xE88D14);
+  const cMusclePeak = new THREE.Color(0xFDE047);
+
+  function attachOpenWormNeurites(wv) {
+    if (wv.neuriteLines) {
+      wv.neuronsGroup.remove(wv.neuriteLines);
+      wv.neuriteLines.geometry.dispose();
+      wv.neuriteLines = null;
+    }
+    if (!resolvedPolylines || !resolvedPolylines.length) return;
+    let totalSegs = 0;
+    for (const pl of resolvedPolylines) totalSegs += Math.max(0, pl.pts.length - 1);
+    const posArr = new Float32Array(totalSegs * 2 * 3);
+    const colArr = new Float32Array(totalSegs * 2 * 3);
+    let idx = 0;
+    for (const pl of resolvedPolylines) {
+      const col = ROLE_COLORS[pl.role] || ROLE_COLORS[1];
+      for (let k = 0; k < pl.pts.length - 1; k++) {
+        colArr[idx] = col.r; colArr[idx + 1] = col.g; colArr[idx + 2] = col.b;
+        colArr[idx + 3] = col.r; colArr[idx + 4] = col.g; colArr[idx + 5] = col.b;
+        idx += 6;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
+    const mat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: layers.xray ? 0.62 : 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    wv.neuriteLines = new THREE.LineSegments(geo, mat);
+    wv.neuriteLines.frustumCulled = false;
+    wv.neuronsGroup.add(wv.neuriteLines);
+  }
+
+  function createWormVisual(id, mode) {
+    const root = new THREE.Group();
+    root.userData = { wormId: id };
+
+    // 1. Cuticle & Hypodermis layer
+    const cuticleGroup = new THREE.Group();
+    const cuticleGeo = createDeformableTubeGeo(104, 32);
+    const cuticleMat = new THREE.MeshPhysicalMaterial({
+      color: mode === "supermind" ? 0xe6f0ff : 0xdbeafe,
+      emissive: mode === "supermind" ? 0x1b150c : 0x0c1726,
+      emissiveIntensity: 0.24,
+      bumpMap: cuticleBumpTex,
+      bumpScale: 0.022,
+      roughness: 0.16,
+      metalness: 0.04,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.10,
+      transparent: true,
+      opacity: 0.23,
+      depthWrite: false,
+      side: THREE.FrontSide,
+    });
+    const cuticleMesh = new THREE.Mesh(cuticleGeo, cuticleMat);
+    cuticleMesh.renderOrder = 10;
+    cuticleMesh.userData = { wormId: id };
+    cuticleGroup.add(cuticleMesh);
+
+    // Subtle anterior lip ring
+    const lipRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.08, 0.022, 10, 20),
+      new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.35, transparent: true, opacity: 0.65 })
+    );
+    cuticleGroup.add(lipRing);
+    root.add(cuticleGroup);
+
+    // 2. Internal Organs layer (Pharynx + Grinder, Intestine + 20 paired cells + Granules, Gonad + Eggs + Vulva)
+    const organsGroup = new THREE.Group();
+
+    const pharynxGeo = createDeformableTubeGeo(36, 20);
+    const pharynxMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd95f59,
+      emissive: 0x6b1a16,
+      emissiveIntensity: 0.42,
+      roughness: 0.28,
+      clearcoat: 0.72,
+      transparent: true,
+      opacity: 0.90,
+      depthWrite: true,
+    });
+    const pharynxMesh = new THREE.Mesh(pharynxGeo, pharynxMat);
+    organsGroup.add(pharynxMesh);
+
+    // Three-part chitinous grinder inside terminal bulb
+    const grinderMat = new THREE.MeshStandardMaterial({
+      color: 0xfde68a, emissive: 0xd99b43, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.3
+    });
+    const grinderBlades = [];
+    for (let g = 0; g < 3; g++) {
+      const m = new THREE.Mesh(sharedGrinderGeo, grinderMat);
+      organsGroup.add(m);
+      grinderBlades.push(m);
+    }
+
+    // Central intestinal lumen
+    const lumenGeo = createDeformableTubeGeo(54, 12);
+    const lumenMat = new THREE.MeshStandardMaterial({
+      color: 0x6b5c2c, emissive: 0x29210c, emissiveIntensity: 0.25, roughness: 0.5, transparent: true, opacity: 0.72
+    });
+    const lumenMesh = new THREE.Mesh(lumenGeo, lumenMat);
+    organsGroup.add(lumenMesh);
+
+    // 20 paired large intestinal cells (40 ellipsoids)
+    const intCellMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9aa35c, emissive: 0x2a2f14, emissiveIntensity: 0.22,
+      roughness: 0.38, clearcoat: 0.35, transparent: true, opacity: 0.46, depthWrite: false
+    });
+    const intCellsMesh = new THREE.InstancedMesh(sharedIntCellGeo, intCellMat, 40);
+    intCellsMesh.frustumCulled = false;
+    organsGroup.add(intCellsMesh);
+
+    // 160 golden lipid gut granules (deterministic positions inside intestinal cells)
+    const granuleMat = new THREE.MeshBasicMaterial({ color: 0xfcd34d, transparent: true, opacity: 0.65 });
+    const granulesMesh = new THREE.InstancedMesh(sharedGranuleGeo, granuleMat, 160);
+    granulesMesh.frustumCulled = false;
+    const granuleSeeds = [];
+    for (let i = 0; i < 160; i++) {
+      const s1 = Math.sin(i * 12.9898) * 43758.5453; const r1 = s1 - Math.floor(s1);
+      const s2 = Math.sin(i * 78.233) * 19341.1234; const r2 = s2 - Math.floor(s2);
+      const s3 = Math.sin(i * 41.173) * 91823.4123; const r3 = s3 - Math.floor(s3);
+      granuleSeeds.push({
+        u: 0.19 + r1 * 0.71,
+        ang: r2 * Math.PI * 2,
+        radFrac: 0.16 + r3 * 0.26,
+        size: 0.015 + (i % 4) * 0.004,
+      });
+    }
+    organsGroup.add(granulesMesh);
+
+    // Anterior and Posterior reflexed U-shaped gonad arms
+    const gonadMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc8a2d8, emissive: 0x3b1d47, emissiveIntensity: 0.24,
+      roughness: 0.32, clearcoat: 0.4, transparent: true, opacity: 0.50, depthWrite: false
+    });
+    const gonadAntGeo = createDeformableTubeGeo(28, 12);
+    const gonadPostGeo = createDeformableTubeGeo(28, 12);
+    const gonadAntMesh = new THREE.Mesh(gonadAntGeo, gonadMat);
+    const gonadPostMesh = new THREE.Mesh(gonadPostGeo, gonadMat);
+    organsGroup.add(gonadAntMesh, gonadPostMesh);
+
+    // 8 translucent ovoid eggs in mid-body uterus + inner nuclei
+    const eggMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfef3c7, emissive: 0x473514, emissiveIntensity: 0.22,
+      roughness: 0.22, clearcoat: 0.85, transparent: true, opacity: 0.72, depthWrite: false
+    });
+    const eggsMesh = new THREE.InstancedMesh(sharedEggGeo, eggMat, 8);
+    eggsMesh.frustumCulled = false;
+    const eggNucleiMesh = new THREE.InstancedMesh(sharedGranuleGeo, new THREE.MeshBasicMaterial({ color: 0xd99b43, transparent: true, opacity: 0.78 }), 8);
+    eggNucleiMesh.frustumCulled = false;
+    organsGroup.add(eggsMesh, eggNucleiMesh);
+
+    // Ventral vulva opening at u = 0.50
+    const vulvaMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(0.065, 0.018, 8, 18),
+      new THREE.MeshStandardMaterial({ color: 0xf4a9b8, emissive: 0x5c1d2e, emissiveIntensity: 0.35, roughness: 0.35 })
+    );
+    organsGroup.add(vulvaMesh);
+    root.add(organsGroup);
+
+    // 3. 95 Body-Wall Muscle Cells (4 Longitudinal Quadrants)
+    const musclesGroup = new THREE.Group();
+    const muscleMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: muscleStripeTex,
+      roughness: 0.36,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const musclesMesh = new THREE.InstancedMesh(sharedMuscleGeo, muscleMat, 95);
+    musclesMesh.frustumCulled = false;
+    musclesGroup.add(musclesMesh);
+    root.add(musclesGroup);
+
+    // 4. 302-Neuron Nervous System (smooth 3D spherical somata + OpenWorm neurites + primary tracts)
+    const neuronsGroup = new THREE.Group();
+
+    const somataMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+    });
+    const somataMesh = new THREE.InstancedMesh(sharedSomaGeo, somataMat, 302);
+    somataMesh.frustumCulled = false;
+    neuronsGroup.add(somataMesh);
+
+    // Primary glowing nerve tracts: Nerve Ring, VNC, DNC, Commissures, Amphid Dendrites
+    const nerveRingMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(1.0, 0.14, 12, 32),
+      new THREE.MeshBasicMaterial({ color: 0xF5B041, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    neuronsGroup.add(nerveRingMesh);
+
+    const vncGeo = createDeformableTubeGeo(72, 8);
+    const dncGeo = createDeformableTubeGeo(72, 8);
+    const cordMatV = new THREE.MeshBasicMaterial({ color: 0x34D399, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+    const cordMatD = new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false });
+    const vncMesh = new THREE.Mesh(vncGeo, cordMatV);
+    const dncMesh = new THREE.Mesh(dncGeo, cordMatD);
+    neuronsGroup.add(vncMesh, dncMesh);
+
+    // 18 Dorsoventral Commissures (fine circumferential axon arcs connecting VNC to DNC)
+    const COMM_COUNT = 18;
+    const COMM_STEPS = 12;
+    const commPos = new Float32Array(COMM_COUNT * COMM_STEPS * 2 * 3);
+    const commGeo = new THREE.BufferGeometry();
+    commGeo.setAttribute("position", new THREE.BufferAttribute(commPos, 3));
+    const commLines = new THREE.LineSegments(
+      commGeo,
+      new THREE.LineBasicMaterial({ color: 0x6ee7b7, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    commLines.frustumCulled = false;
+    neuronsGroup.add(commLines);
+
+    // 6 Anterior Amphid Sensory Dendrites reaching the nose tip
+    const AMPH_COUNT = 6;
+    const AMPH_STEPS = 8;
+    const amphPos = new Float32Array(AMPH_COUNT * AMPH_STEPS * 2 * 3);
+    const amphGeo = new THREE.BufferGeometry();
+    amphGeo.setAttribute("position", new THREE.BufferAttribute(amphPos, 3));
+    const amphLines = new THREE.LineSegments(
+      amphGeo,
+      new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    amphLines.frustumCulled = false;
+    neuronsGroup.add(amphLines);
+
+    root.add(neuronsGroup);
+
+    // Subtle agar crawl track line
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(300 * 3), 3));
+    const trailMat = new THREE.LineBasicMaterial({
+      color: mode === "supermind" ? 0xD99B43 : 0x38BDF8,
+      transparent: true, opacity: 0.25
+    });
+    const trailLine = new THREE.Line(trailGeo, trailMat);
+    trailLine.frustumCulled = false;
+    scene.add(trailLine);
+
+    scene.add(root);
+
+    const wv = {
+      id, mode, root,
+      cuticleGroup, cuticleGeo, cuticleMat, cuticleMesh, lipRing,
+      organsGroup, pharynxGeo, pharynxMesh, grinderBlades,
+      lumenGeo, lumenMesh, intCellsMesh, granulesMesh, granuleSeeds,
+      gonadAntGeo, gonadPostGeo, eggsMesh, eggNucleiMesh, vulvaMesh,
+      musclesGroup, musclesMesh, muscleMat,
+      neuronsGroup, somataMesh, nerveRingMesh, vncGeo, dncGeo, commLines, amphLines, neuriteLines: null,
+      trailLine,
+      lastSpine: null,
+    };
+    attachOpenWormNeurites(wv);
+    return wv;
+  }
+
+  function updateWormVisual(wv, worm, isSelected) {
+    const spine = worm.spine;
+    if (!spine || spine.length < 4) return;
+    wv.lastSpine = spine;
+
+    // Layer visibility & X-Ray 302 clarity
+    wv.cuticleGroup.visible = layers.cuticle;
+    wv.musclesGroup.visible = layers.muscles;
+    wv.neuronsGroup.visible = layers.neurons;
+    wv.organsGroup.visible = layers.organs;
+
+    wv.cuticleMat.opacity = layers.xray ? 0.095 : (isSelected ? 0.23 : 0.18);
+    wv.muscleMat.opacity = layers.xray ? 0.42 : 0.80;
+    if (wv.neuriteLines) {
+      wv.neuriteLines.material.opacity = layers.xray ? 0.66 : 0.34;
+    }
+
+    // 1. Update Cuticle & Lip Ring
+    if (layers.cuticle) {
+      updateTubeAlongSpine(wv.cuticleGeo, spine, 0.0, 1.0, (u) => nematodeRadius(u), null);
+      const noseFr = sampleSpineFrame(spine, 0.008);
+      wv.lipRing.position.set(noseFr.x, noseFr.y, noseFr.z);
+      tmpBasisX.set(noseFr.nx, 0, noseFr.nz);
+      tmpBasisY.set(0, 1, 0);
+      tmpBasisZ.set(noseFr.tx, 0, noseFr.tz);
+      tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
+      wv.lipRing.quaternion.setFromRotationMatrix(tmpMat);
+    }
+
+    // 2. Update Internal Organs
+    if (layers.organs) {
+      const bulbPulse = worm.pharynx_bulb !== undefined ? worm.pharynx_bulb : 0.5;
+      updateTubeAlongSpine(
+        wv.pharynxGeo, spine, 0.014, 0.174,
+        (u, s) => {
+          const base = pharynxRadius(u);
+          // Animate terminal bulb radial contraction synchronized to pharynx_pump_hz
+          const termWeight = Math.exp(-Math.pow((s - 0.87) / 0.12, 2));
+          return base * (1.0 + 0.16 * (bulbPulse - 0.5) * termWeight);
+        },
+        null
+      );
+
+      // Animate 3-part Y-shaped chitinous grinder inside terminal bulb
+      const tbFr = sampleSpineFrame(spine, 0.153);
+      for (let g = 0; g < 3; g++) {
+        const ang = (g / 3) * Math.PI * 2 + bulbPulse * 0.25;
+        const spread = 0.042 + 0.032 * bulbPulse;
+        const blade = wv.grinderBlades[g];
+        blade.position.set(
+          tbFr.x + tbFr.nx * Math.cos(ang) * spread,
+          tbFr.y + Math.sin(ang) * spread,
+          tbFr.z + tbFr.nz * Math.cos(ang) * spread
+        );
+        blade.rotation.set(ang, Math.atan2(tbFr.tx, tbFr.tz), bulbPulse * 0.5);
+      }
+
+      // Intestinal lumen
+      updateTubeAlongSpine(
+        wv.lumenGeo, spine, 0.178, 0.915,
+        (u) => nematodeRadius(u) * 0.14,
+        (u) => {
+          const r = nematodeRadius(u);
+          return [Math.sin(u * 26.0) * r * 0.06, Math.cos(u * 26.0) * r * 0.05];
+        }
+      );
+
+      // 20 paired large intestinal cells (40 instances)
+      let ci = 0;
+      for (let ring = 0; ring < 20; ring++) {
+        const u = 0.195 + (ring / 19) * 0.705;
+        const fr = sampleSpineFrame(spine, u);
+        const r = nematodeRadius(u);
+        const twist = ring * 0.22; // gentle authentic helical twist
+        for (let side = 0; side < 2; side++) {
+          const ang = twist + side * Math.PI;
+          const off = r * 0.25;
+          tmpPos.set(
+            fr.x + fr.nx * Math.cos(ang) * off,
+            fr.y + Math.sin(ang) * off,
+            fr.z + fr.nz * Math.cos(ang) * off
+          );
+          tmpBasisX.set(fr.nx, 0, fr.nz);
+          tmpBasisY.set(0, 1, 0);
+          tmpBasisZ.set(fr.tx, 0, fr.tz);
+          tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
+          tmpQuat.setFromRotationMatrix(tmpMat);
+          tmpScale.set(r * 0.27, r * 0.25, 0.21);
+          tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+          wv.intCellsMesh.setMatrixAt(ci++, tmpMat);
+        }
+      }
+      wv.intCellsMesh.instanceMatrix.needsUpdate = true;
+
+      // 160 golden lipid gut granules
+      for (let i = 0; i < wv.granuleSeeds.length; i++) {
+        const gs = wv.granuleSeeds[i];
+        const fr = sampleSpineFrame(spine, gs.u);
+        const r = nematodeRadius(gs.u) * gs.radFrac;
+        tmpPos.set(
+          fr.x + fr.nx * Math.cos(gs.ang) * r,
+          fr.y + Math.sin(gs.ang) * r,
+          fr.z + fr.nz * Math.cos(gs.ang) * r
+        );
+        tmpQuat.identity();
+        tmpScale.set(gs.size, gs.size, gs.size);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        wv.granulesMesh.setMatrixAt(i, tmpMat);
+      }
+      wv.granulesMesh.instanceMatrix.needsUpdate = true;
+
+      // Reflexed U-shaped Anterior & Posterior Gonad Arms
+      updateTubeAlongSpine(
+        wv.gonadAntGeo, spine, 0.27, 0.48,
+        (u, s) => nematodeRadius(u) * (0.14 + 0.08 * Math.sin(Math.PI * s)),
+        (u, s) => {
+          const r = nematodeRadius(u);
+          // Loops from dorsal distal arm around anterior bend to ventral proximal uterus
+          const dv = (s < 0.5 ? 0.36 : -0.32) * r * Math.sin(Math.PI * s);
+          const lr = (s < 0.5 ? 0.34 : 0.24) * r;
+          return [dv, lr];
+        }
+      );
+      updateTubeAlongSpine(
+        wv.gonadPostGeo, spine, 0.52, 0.73,
+        (u, s) => nematodeRadius(u) * (0.14 + 0.08 * Math.sin(Math.PI * s)),
+        (u, s) => {
+          const r = nematodeRadius(u);
+          const dv = (s > 0.5 ? 0.36 : -0.32) * r * Math.sin(Math.PI * s);
+          const lr = (s > 0.5 ? -0.34 : -0.24) * r;
+          return [dv, lr];
+        }
+      );
+
+      // 8 Translucent Ovoid Eggs in mid-body uterus (u = 0.39..0.61)
+      for (let e = 0; e < 8; e++) {
+        const u = 0.395 + (e / 7) * 0.21;
+        const fr = sampleSpineFrame(spine, u);
+        const r = nematodeRadius(u);
+        const sideLr = (e % 2 === 0 ? 0.16 : -0.16) * r;
+        const dvOff = -0.32 * r;
+        tmpPos.set(fr.x + fr.nx * dvOff, fr.y + sideLr, fr.z + fr.nz * dvOff);
+        tmpBasisX.set(fr.nx, 0, fr.nz);
+        tmpBasisY.set(0, 1, 0);
+        tmpBasisZ.set(fr.tx, 0, fr.tz);
+        tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
+        tmpQuat.setFromRotationMatrix(tmpMat);
+        tmpScale.set(r * 0.21, r * 0.18, 0.145);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        wv.eggsMesh.setMatrixAt(e, tmpMat);
+        tmpScale.set(r * 0.085, r * 0.085, 0.065);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        wv.eggNucleiMesh.setMatrixAt(e, tmpMat);
+      }
+      wv.eggsMesh.instanceMatrix.needsUpdate = true;
+      wv.eggNucleiMesh.instanceMatrix.needsUpdate = true;
+
+      // Ventral Vulva opening at u = 0.50
+      const vFr = sampleSpineFrame(spine, 0.50);
+      const vr = nematodeRadius(0.50);
+      wv.vulvaMesh.position.set(vFr.x - vFr.nx * vr * 0.94, vFr.y, vFr.z - vFr.nz * vr * 0.94);
+      tmpBasisX.set(vFr.tx, 0, vFr.tz);
+      tmpBasisY.set(0, 1, 0);
+      tmpBasisZ.set(-vFr.nx, 0, -vFr.nz);
+      tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
+      wv.vulvaMesh.quaternion.setFromRotationMatrix(tmpMat);
+    }
+
+    // 3. Update All 95 Body-Wall Muscle Cells (4 Quadrants) with live NMJ activation wave
+    if (layers.muscles) {
+      const mAct = worm.muscle_activity;
+      const count = Math.min(95, muscleLayout.length);
+      for (let j = 0; j < count; j++) {
+        const ml = muscleLayout[j];
+        const fr = sampleSpineFrame(spine, ml.u);
+        const r = nematodeRadius(ml.u);
+        const ca = Math.cos(ml.ang); // dorsal(+) / ventral(-)
+        const sa = Math.sin(ml.ang); // left(+) / right(-)
+        const radial = r * 0.85;
+        tmpPos.set(
+          fr.x + fr.nx * ca * radial,
+          fr.y + sa * radial,
+          fr.z + fr.nz * ca * radial
+        );
+        // Orient spindle tangentially along spine, flat against the inner cuticle wall
+        tmpBasisY.set(fr.nx * ca, sa, fr.nz * ca).normalize(); // outward radial normal
+        tmpBasisZ.set(fr.tx, 0, fr.tz).normalize();           // longitudinal tangent
+        tmpBasisX.crossVectors(tmpBasisY, tmpBasisZ).normalize(); // circumferential width
+        tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
+        tmpQuat.setFromRotationMatrix(tmpMat);
+
+        const act = mAct && j < mAct.length ? (mAct[j] / 100.0) : 0.0;
+        // Contracting muscle becomes slightly thicker & shorter (real sarcomere mechanics!)
+        const lenScale = 0.44 * (1.0 - 0.14 * Math.max(0, act));
+        const widScale = r * 0.42 * (1.0 + 0.18 * Math.max(0, act));
+        const thkScale = r * 0.24 * (1.0 + 0.18 * Math.max(0, act));
+        tmpScale.set(widScale, thkScale, lenScale);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        wv.musclesMesh.setMatrixAt(j, tmpMat);
+
+        if (act >= 0.0) {
+          if (act < 0.6) {
+            tmpColor.copy(cMuscleRest).lerp(cMuscleContract, act / 0.6);
+          } else {
+            tmpColor.copy(cMuscleContract).lerp(cMusclePeak, (act - 0.6) / 0.4);
+          }
+        } else {
+          tmpColor.copy(cMuscleRest).lerp(cMuscleRelax, Math.min(1.0, -act));
+        }
+        wv.musclesMesh.setColorAt(j, tmpColor);
+      }
+      wv.musclesMesh.instanceMatrix.needsUpdate = true;
+      if (wv.musclesMesh.instanceColor) wv.musclesMesh.instanceColor.needsUpdate = true;
+    }
+
+    // 4. Update 302-Neuron Nervous System (Real OpenWorm 3D Somata + Neurites + Primary Tracts)
+    if (layers.neurons && resolvedSomata) {
+      const actArr = worm.xray_activity;
+      const nCount = Math.min(302, resolvedSomata.length);
+      for (let i = 0; i < nCount; i++) {
+        const s = resolvedSomata[i];
+        localToWorld(spine, s.u, s.dv, s.lr, tmpPos);
+        const a = actArr && i < actArr.length ? (actArr[i] / 100.0) : 0.25;
+        const rad = s.r * (0.90 + 0.55 * a) * (layers.xray ? 1.18 : 1.0);
+        tmpQuat.identity();
+        tmpScale.set(rad, rad, rad);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        wv.somataMesh.setMatrixAt(i, tmpMat);
+
+        const baseCol = ROLE_COLORS[s.role] || ROLE_COLORS[1];
+        const boost = 0.55 + 0.70 * a;
+        tmpColor.setRGB(
+          Math.min(1.0, baseCol.r * boost + a * 0.08),
+          Math.min(1.0, baseCol.g * boost + a * 0.08),
+          Math.min(1.0, baseCol.b * boost + a * 0.06)
+        );
+        wv.somataMesh.setColorAt(i, tmpColor);
+      }
+      wv.somataMesh.instanceMatrix.needsUpdate = true;
+      if (wv.somataMesh.instanceColor) wv.somataMesh.instanceColor.needsUpdate = true;
+
+      // Nerve Ring encircling the pharynx isthmus (u = 0.114)
+      const nrFr = sampleSpineFrame(spine, 0.114);
+      const nrR = nematodeRadius(0.114) * 0.54;
+      wv.nerveRingMesh.position.set(nrFr.x, nrFr.y, nrFr.z);
+      tmpBasisX.set(nrFr.nx, 0, nrFr.nz);
+      tmpBasisY.set(0, 1, 0);
+      tmpBasisZ.set(nrFr.tx, 0, nrFr.tz);
+      tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
+      wv.nerveRingMesh.quaternion.setFromRotationMatrix(tmpMat);
+      wv.nerveRingMesh.scale.set(nrR, nrR, nrR);
+
+      // Ventral Nerve Cord (VNC) & Dorsal Nerve Cord (DNC)
+      const cordR = layers.xray ? 0.022 : 0.016;
+      updateTubeAlongSpine(wv.vncGeo, spine, 0.114, 0.91, () => cordR, (u) => [-nematodeRadius(u) * 0.86, 0]);
+      updateTubeAlongSpine(wv.dncGeo, spine, 0.114, 0.91, () => cordR * 0.82, (u) => [nematodeRadius(u) * 0.86, 0]);
+
+      // 18 Dorsoventral Commissures curving around the body wall between VNC and DNC
+      const cPos = wv.commLines.geometry.attributes.position.array;
+      let ci = 0;
+      const COMM_COUNT = 18;
+      const COMM_STEPS = 12;
+      for (let c = 0; c < COMM_COUNT; c++) {
+        const u = 0.15 + (c / (COMM_COUNT - 1)) * 0.73;
+        const fr = sampleSpineFrame(spine, u);
+        const r = nematodeRadius(u) * 0.84;
+        const sideSign = (c % 2 === 0) ? 1.0 : -1.0;
+        for (let k = 0; k < COMM_STEPS; k++) {
+          const a0 = Math.PI - (k / COMM_STEPS) * Math.PI;
+          const a1 = Math.PI - ((k + 1) / COMM_STEPS) * Math.PI;
+          cPos[ci++] = fr.x + fr.nx * Math.cos(a0) * r;
+          cPos[ci++] = fr.y + sideSign * Math.sin(a0) * r;
+          cPos[ci++] = fr.z + fr.nz * Math.cos(a0) * r;
+          cPos[ci++] = fr.x + fr.nx * Math.cos(a1) * r;
+          cPos[ci++] = fr.y + sideSign * Math.sin(a1) * r;
+          cPos[ci++] = fr.z + fr.nz * Math.cos(a1) * r;
+        }
+      }
+      wv.commLines.geometry.attributes.position.needsUpdate = true;
+
+      // 6 Anterior Amphid Sensory Dendrites reaching from head ganglia to nose tip
+      const aPos = wv.amphLines.geometry.attributes.position.array;
+      let ai = 0;
+      const amphAngles = [0.45, -0.45, 1.35, -1.35, 2.35, -2.35];
+      const AMPH_STEPS = 8;
+      for (let d = 0; d < amphAngles.length; d++) {
+        const ang = amphAngles[d];
+        for (let k = 0; k < AMPH_STEPS; k++) {
+          const u0 = 0.105 - (k / AMPH_STEPS) * 0.095;
+          const u1 = 0.105 - ((k + 1) / AMPH_STEPS) * 0.095;
+          const f0 = sampleSpineFrame(spine, u0);
+          const f1 = sampleSpineFrame(spine, u1);
+          const r0 = nematodeRadius(u0) * 0.56;
+          const r1 = nematodeRadius(u1) * 0.56;
+          aPos[ai++] = f0.x + f0.nx * Math.cos(ang) * r0;
+          aPos[ai++] = f0.y + Math.sin(ang) * r0;
+          aPos[ai++] = f0.z + f0.nz * Math.cos(ang) * r0;
+          aPos[ai++] = f1.x + f1.nx * Math.cos(ang) * r1;
+          aPos[ai++] = f1.y + Math.sin(ang) * r1;
+          aPos[ai++] = f1.z + f1.nz * Math.cos(ang) * r1;
+        }
+      }
+      wv.amphLines.geometry.attributes.position.needsUpdate = true;
+
+      // Real OpenWorm c302 3D neurite polylines deformed along live spine
+      if (wv.neuriteLines && resolvedPolylines) {
+        const nPos = wv.neuriteLines.geometry.attributes.position.array;
+        let ni = 0;
+        for (const pl of resolvedPolylines) {
+          const pts = pl.pts;
+          for (let k = 0; k < pts.length - 1; k++) {
+            const p0 = pts[k], p1 = pts[k + 1];
+            localToWorld(spine, p0[0], p0[1], p0[2], tmpPos);
+            nPos[ni++] = tmpPos.x; nPos[ni++] = tmpPos.y; nPos[ni++] = tmpPos.z;
+            localToWorld(spine, p1[0], p1[1], p1[2], tmpPos);
+            nPos[ni++] = tmpPos.x; nPos[ni++] = tmpPos.y; nPos[ni++] = tmpPos.z;
+          }
+        }
+        wv.neuriteLines.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+
+    // Subtle agar trail
+    if (worm.trail && worm.trail.length > 1) {
+      const tPos = wv.trailLine.geometry.attributes.position.array;
+      const cnt = Math.min(300, worm.trail.length);
+      for (let i = 0; i < cnt; i++) {
+        tPos[i * 3] = worm.trail[i][0];
+        tPos[i * 3 + 1] = 0.03;
+        tPos[i * 3 + 2] = worm.trail[i][1];
+      }
+      wv.trailLine.geometry.setDrawRange(0, cnt);
+      wv.trailLine.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+
+  // Mouse orbit, zoom, click-select, Shift+click drop food
   let dragging = false, lastX = 0, lastY = 0;
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
@@ -574,23 +1463,26 @@
     if (!dragging) return;
     const dx = e.clientX - lastX, dy = e.clientY - lastY;
     lastX = e.clientX; lastY = e.clientY;
-    camTheta -= dx * 0.007;
-    camPhi = Math.max(0.18, Math.min(1.42, camPhi - dy * 0.007));
-    updateCamera();
+    camTheta -= dx * 0.0065;
+    camPhi = Math.max(0.16, Math.min(1.44, camPhi - dy * 0.0065));
+    desiredPhi = camPhi;
+    userHasOrbited = true;
+    applyCamera();
   });
   renderer.domElement.addEventListener("wheel", (e) => {
-    camDist = Math.max(14, Math.min(95, camDist + e.deltaY * 0.035));
-    updateCamera();
-  }, { passive: true });
+    e.preventDefault();
+    camDist = Math.max(2.0, Math.min(48.0, camDist + e.deltaY * 0.015));
+    desiredDist = camDist;
+    applyCamera();
+  }, { passive: false });
 
   renderer.domElement.addEventListener("click", (e) => {
     mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
     mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(mouse, camera);
-
     if (e.shiftKey) {
       const hits = raycaster.intersectObject(agarMesh);
-      if (hits.length > 0) {
+      if (hits.length) {
         const pt = hits[0].point;
         postJson("/api/trial", { trial: "chemotaxis", x: pt.x, z: pt.z }).then((r) => {
           document.getElementById("trial-note").textContent = r.note || "Еда добавлена.";
@@ -598,11 +1490,11 @@
       }
       return;
     }
-
-    const meshes = Array.from(wormVisuals.values()).map((v) => v.bodyMesh);
-    const hits = raycaster.intersectObjects(meshes);
-    if (hits.length > 0 && hits[0].object.userData.wormId) {
-      postJson("/api/select", { worm_id: hits[0].object.userData.wormId });
+    const bodyMeshes = Array.from(wormVisuals.values()).map((w) => w.cuticleMesh);
+    const hits = raycaster.intersectObjects(bodyMeshes);
+    if (hits.length) {
+      const wid = hits[0].object.userData.wormId;
+      if (wid) postJson("/api/select", { worm_id: wid });
     }
   });
 
@@ -610,107 +1502,143 @@
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    applyCamera();
   });
 
+  // API helpers & UI bindings
   async function postJson(url, body) {
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body || {})
+      body: JSON.stringify(body || {}),
     });
     return r.json();
   }
 
-  // UI Bindings
-  const btnPause = document.getElementById("btn-pause");
-  btnPause.onclick = async () => {
-    const next = !(latestState && latestState.paused);
-    const r = await postJson("/api/pause", { paused: next });
-    btnPause.textContent = r.paused ? "Продолжить" : "Пауза";
-    btnPause.classList.toggle("warn", !!r.paused);
-  };
+  function bindLayerBtn(id, key) {
+    const btn = document.getElementById(id);
+    btn.onclick = () => {
+      layers[key] = !layers[key];
+      btn.classList.toggle("active", layers[key]);
+      if (key === "heat") heatGroup.visible = layers.heat;
+    };
+  }
+  bindLayerBtn("btn-layer-cuticle", "cuticle");
+  bindLayerBtn("btn-layer-muscles", "muscles");
+  bindLayerBtn("btn-layer-neurons", "neurons");
+  bindLayerBtn("btn-layer-organs", "organs");
+  bindLayerBtn("btn-heat", "heat");
 
   const btnXray = document.getElementById("btn-xray");
   btnXray.onclick = () => {
-    showXray = !showXray;
-    btnXray.classList.toggle("active", showXray);
+    layers.xray = !layers.xray;
+    btnXray.classList.toggle("active", layers.xray);
+    if (layers.xray) {
+      layers.neurons = true;
+      document.getElementById("btn-layer-neurons").classList.add("active");
+    }
   };
 
-  const btnHeat = document.getElementById("btn-heat");
-  btnHeat.onclick = () => {
-    showHeat = !showHeat;
-    heatGroup.visible = showHeat;
-    btnHeat.classList.toggle("active", showHeat);
+  const btnPause = document.getElementById("btn-pause");
+  btnPause.onclick = async () => {
+    const r = await postJson("/api/pause", {});
+    btnPause.classList.toggle("warn", !!r.paused);
+    btnPause.textContent = r.paused ? "Продолжить" : "Пауза";
   };
 
   document.getElementById("btn-spawn-bio").onclick = () => postJson("/api/spawn", { mode: "bio" });
   document.getElementById("btn-spawn-sm").onclick = () => postJson("/api/spawn", { mode: "supermind" });
 
+  // Camera presets
+  document.querySelectorAll("[data-cam]").forEach((b) => {
+    b.onclick = () => {
+      activeCamPreset = b.dataset.cam;
+      const pr = CAM_PRESETS[activeCamPreset] || CAM_PRESETS.full;
+      desiredDist = pr.dist;
+      desiredPhi = pr.phi;
+      userHasOrbited = false;
+      document.querySelectorAll("[data-cam]").forEach((x) => x.classList.toggle("active", x === b));
+    };
+  });
+
+  // Expose helper for clean inspection/testing
+  window.__wormmind = {
+    setPreset(name) {
+      const btn = document.querySelector('[data-cam="' + name + '"]');
+      if (btn) btn.click();
+    },
+    setXray(on) {
+      if (layers.xray !== !!on) btnXray.click();
+    },
+  };
+
+  // Agar trials
   document.querySelectorAll(".trial-btn").forEach((b) => {
     b.onclick = async () => {
-      const tr = b.getAttribute("data-trial");
-      const r = await postJson("/api/trial", { trial: tr });
+      const t = b.dataset.trial;
+      const r = await postJson("/api/trial", { trial: t });
       document.getElementById("trial-note").textContent = r.note || "";
     };
   });
 
-  // Chat & Continual Learning
+  // Embodied Supermind Chat
   const chatLog = document.getElementById("chat-log");
   const chatInput = document.getElementById("chat-input");
   const btnSend = document.getElementById("btn-send");
 
   function appendMsg(role, meta, text) {
     const div = document.createElement("div");
-    div.className = "msg " + role;
-    div.innerHTML = "<div class='msg-meta'></div><div class='msg-body'></div>";
-    div.querySelector(".msg-meta").textContent = meta;
-    div.querySelector(".msg-body").textContent = text;
+    div.className = "msg " + (role === "user" ? "user" : "worm");
+    const m = document.createElement("div");
+    m.className = "msg-meta";
+    m.textContent = meta;
+    div.appendChild(m);
+    div.appendChild(document.createTextNode(text));
     chatLog.appendChild(div);
     chatLog.scrollTop = chatLog.scrollHeight;
   }
 
   async function sendChat() {
-    const msg = chatInput.value.trim();
-    if (!msg) return;
+    const txt = chatInput.value.trim();
+    if (!txt) return;
     chatInput.value = "";
-    appendMsg("user", "Вы", msg);
-    btnSend.disabled = true;
+    appendMsg("user", "Вы", txt);
     document.getElementById("llm-status").textContent = "думает...";
     try {
-      const r = await postJson("/api/chat", { message: msg });
-      appendMsg("worm", "WormMind (" + (r.provider || "llm") + ")", r.reply || "Нет ответа.");
-      document.getElementById("train-info").textContent =
-        "Опыт: " + (r.experience_count || 0) + " | Шаги: " + (r.training_steps || 0);
-    } catch (err) {
-      appendMsg("worm", "Ошибка", "Не удалось связаться с сервисом чата.");
-    } finally {
-      btnSend.disabled = false;
-      document.getElementById("llm-status").textContent = "подключен";
+      const r = await postJson("/api/chat", { message: txt });
+      appendMsg("worm", "WormMind", r.reply || r.error || "Нет ответа");
+      if (r.experience_count !== undefined) {
+        document.getElementById("train-info").textContent =
+          "Опыт: " + r.experience_count + " | Шаги: " + (r.training_steps || 0);
+      }
+    } catch (e) {
+      appendMsg("worm", "Ошибка", String(e));
     }
+    document.getElementById("llm-status").textContent = "подключен";
   }
   btnSend.onclick = sendChat;
   chatInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
 
   document.getElementById("btn-train").onclick = async () => {
     const r = await postJson("/api/train", {});
-    appendMsg("worm", "Дообучение", r.note || "Выполнено.");
+    document.getElementById("trial-note").textContent = r.note || "Дообучение выполнено.";
     document.getElementById("train-info").textContent =
       "Опыт: " + (r.experience_count || 0) + " | Шаги: " + (r.training_steps || 0);
   };
 
   const BEH_RU = {
     forward: "Ползет вперед",
-    reversal: "Откат назад",
+    reverse: "Откат назад",
     omega_turn: "Омега-разворот",
-    feeding: "Питание (E. coli)",
-    quiescence: "Покой (RIS/ALA)"
+    dwelling: "Кормление (Dwelling)",
+    quiescence: "Покой",
   };
 
   function updateHUD(st) {
     const sel = st.selected;
     if (!sel) return;
     document.getElementById("worm-name").textContent = sel.name;
-    document.getElementById("trial-badge").textContent = st.environment.active_trial || "free";
+    document.getElementById("trial-badge").textContent = st.environment.active_trial || "свободно";
     document.getElementById("st-beh").textContent = BEH_RU[sel.behavior] || sel.behavior;
     document.getElementById("st-spd").textContent = sel.speed_mm_s.toFixed(2) + " мм/с";
     document.getElementById("st-wave").textContent = sel.wavelength_L.toFixed(2) + " L / " + sel.frequency_hz.toFixed(2) + " Гц";
@@ -719,102 +1647,132 @@
     document.getElementById("st-chemo").textContent = sel.chemotaxis_index.toFixed(2) + " / " + sel.food_eaten.toFixed(1);
 
     const nm = sel.neuromodulators || {};
-    const setBar = (id, v) => {
-      document.getElementById("bar-" + id).style.width = Math.round((v || 0) * 100) + "%";
-      document.getElementById("val-" + id).textContent = (v || 0).toFixed(2);
-    };
-    setBar("da", nm.dopamine);
-    setBar("ser", nm.serotonin);
-    setBar("tyr", nm.tyramine);
-    setBar("oct", nm.octopamine);
+    for (const [k, id] of [["dopamine","da"],["serotonin","ser"],["tyramine","tyr"],["octopamine","oct"]]) {
+      const v = nm[k] || 0;
+      document.getElementById("bar-" + id).style.width = Math.round(v * 100) + "%";
+      document.getElementById("val-" + id).textContent = v.toFixed(2);
+    }
 
     const chips = document.getElementById("top-neurons");
     chips.innerHTML = "";
-    for (const n of (sel.active_top_neurons || []).slice(0, 8)) {
-      const sp = document.createElement("span");
-      sp.className = "chip";
-      sp.textContent = n.name + " " + Math.round(n.activity * 100) + "%";
-      chips.appendChild(sp);
+    for (const n of (sel.active_top_neurons || [])) {
+      const s = document.createElement("span");
+      s.className = "n-chip";
+      s.textContent = n.name + " " + Math.round(n.activity * 100) + "%";
+      chips.appendChild(s);
     }
 
-    // Worm selector pills
     const wb = document.getElementById("worms-bar");
-    if (wb.childElementCount !== st.worms.length) {
-      wb.innerHTML = "";
-      for (const w of st.worms) {
-        const b = document.createElement("button");
-        b.className = "btn" + (w.id === st.selected_id ? " active" : "");
-        b.textContent = w.name;
-        b.onclick = () => postJson("/api/select", { worm_id: w.id });
-        wb.appendChild(b);
-      }
+    wb.innerHTML = "";
+    for (const w of (st.worms || [])) {
+      const b = document.createElement("button");
+      b.className = "worm-chip" + (w.id === st.selected_id ? " active" : "");
+      b.textContent = w.name;
+      b.onclick = () => postJson("/api/select", { worm_id: w.id });
+      wb.appendChild(b);
     }
 
-    btnPause.textContent = st.paused ? "Продолжить" : "Пауза";
-    btnPause.classList.toggle("warn", !!st.paused);
     document.getElementById("train-info").textContent =
       "Опыт: " + (st.experience_count || 0) + " | Шаги: " + (st.training_steps || 0);
+    btnPause.classList.toggle("warn", !!st.paused);
+    btnPause.textContent = st.paused ? "Продолжить" : "Пауза";
   }
 
+  let latestSelectedWorm = null;
+
   function syncScene(st) {
-    // Environment overlays
     const env = st.environment;
-    foodGrad.visible = env.food.active;
-    foodLawn.visible = env.food.active;
-    foodGrad.position.set(env.food.x, 0.03, env.food.z);
-    foodLawn.position.set(env.food.x, 0.04, env.food.z);
+    if (env) {
+      foodGrad.visible = !!env.food.active;
+      foodLawn.visible = !!env.food.active;
+      foodGrad.position.set(env.food.x, 0.015, env.food.z);
+      foodLawn.position.set(env.food.x, 0.025, env.food.z);
+      toxinMesh.visible = !!env.toxin.active;
+      toxinMesh.position.set(env.toxin.x, 0.02, env.toxin.z);
+      thermalMesh.visible = !!env.thermal.active;
+    }
 
-    toxinMesh.visible = env.toxin.active;
-    if (env.toxin.active) toxinMesh.position.set(env.toxin.x, 0.05, env.toxin.z);
-    thermalMesh.visible = env.thermal.active;
-
-    for (const w of st.worms) {
-      let vis = wormVisuals.get(w.id);
-      if (!vis) {
-        vis = createWormVisual(w.id, w.mode);
-        wormVisuals.set(w.id, vis);
+    const seen = new Set();
+    for (const w of (st.worms || [])) {
+      seen.add(w.id);
+      let wv = wormVisuals.get(w.id);
+      if (!wv) {
+        wv = createWormVisual(w.id, w.mode);
+        wormVisuals.set(w.id, wv);
       }
-      updateTubeGeometry(vis.bodyGeo, w.spine, 1.0, 0.0, 1.0);
-      updateTubeGeometry(vis.gutGeo, w.spine, 0.46, 0.17, 0.88);
-
-      // Update bilobed pharynx + pulsing terminal bulb
-      const mPos = sampleSpine(w.spine, 0.08);
-      const tPos = sampleSpine(w.spine, 0.14);
-      vis.metaBulb.position.set(mPos.x, 0.28, mPos.z);
-      vis.termBulb.position.set(tPos.x, 0.28, tPos.z);
-      const pulse = 0.82 + 0.34 * (w.pharynx_bulb || 0.5);
-      vis.termBulb.scale.set(pulse, pulse, pulse);
-
-      // Update agar sinusoidal crawling trail
-      const tr = w.trail || [];
-      const arr = vis.trailGeo.attributes.position.array;
-      for (let i = 0; i < tr.length && i < 90; i++) {
-        arr[i * 3] = tr[i][0];
-        arr[i * 3 + 1] = 0.045;
-        arr[i * 3 + 2] = tr[i][1];
+      const isSel = w.id === st.selected_id;
+      if (isSel) latestSelectedWorm = w;
+      updateWormVisual(wv, w, isSel);
+    }
+    for (const [id, wv] of wormVisuals.entries()) {
+      if (!seen.has(id)) {
+        scene.remove(wv.root);
+        scene.remove(wv.trailLine);
+        wormVisuals.delete(id);
       }
-      vis.trailGeo.setDrawRange(0, Math.min(tr.length, 90));
-      vis.trailGeo.attributes.position.needsUpdate = true;
+    }
 
-      if (w.id === st.selected_id) {
-        updateXray(w);
+    // Update smooth follow camera target to selected worm's focal anatomical region
+    if (latestSelectedWorm && latestSelectedWorm.spine && latestSelectedWorm.spine.length >= 4) {
+      const pr = CAM_PRESETS[activeCamPreset] || CAM_PRESETS.full;
+      const sp = latestSelectedWorm.spine;
+      const fr = sampleSpineFrame(sp, pr.uFocus);
+      if (activeCamPreset === "full") {
+        // Center on the exact 2D bounding box midpoint of the worm so head and tail are both 100% visible
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const pt of sp) {
+          if (pt[0] < minX) minX = pt[0];
+          if (pt[0] > maxX) maxX = pt[0];
+          if (pt[1] < minZ) minZ = pt[1];
+          if (pt[1] > maxZ) maxZ = pt[1];
+        }
+        desiredTarget.set(0.5 * (minX + maxX), BODY_Y, 0.5 * (minZ + maxZ));
+        const span = Math.hypot(maxX - minX, maxZ - minZ);
+        if (!userHasOrbited) {
+          desiredDist = Math.max(12.2, Math.min(16.5, span * 1.48));
+        }
+      } else {
+        desiredTarget.set(fr.x, fr.y, fr.z);
+      }
+      if (!userHasOrbited) {
+        // Broadside perpendicular to head->tail chord for full view, or local tangent for macro views
+        let bx = fr.nx, bz = fr.nz;
+        if (activeCamPreset === "full") {
+          const dx = sp[sp.length - 1][0] - sp[0][0];
+          const dz = sp[sp.length - 1][1] - sp[0][1];
+          const dl = Math.hypot(dx, dz) || 1.0;
+          bx = -dz / dl; bz = dx / dl;
+        }
+        const broadside = Math.atan2(bz, bx) + pr.thetaOffset;
+        let diff = broadside - camTheta;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        camTheta += diff * 0.14;
       }
     }
   }
 
-  // Initial topology & chat history load
-  fetch("/api/topology").then((r) => r.json()).then((d) => { topology = d; }).catch(() => {});
+  // Initial loads: topology + real OpenWorm 3D morphology + chat history
+  Promise.all([
+    fetch("/api/topology").then((r) => r.json()).catch(() => null),
+    fetch("/static/openworm_anatomy_3d.json").then((r) => r.json()).catch(() => null),
+  ]).then(([topo, ow3d]) => {
+    topology = topo;
+    openworm3d = ow3d;
+    rebuildResolvedAnatomy();
+  });
+
   fetch("/api/chat/history").then((r) => r.json()).then((d) => {
-    if (d && Array.isArray(d.history)) {
-      for (const h of d.history.slice(-6)) {
+    if (d && d.history && d.history.length) {
+      for (const h of d.history.slice(-10)) {
         if (h.user) appendMsg("user", "Вы", h.user);
         if (h.reply) appendMsg("worm", "WormMind", h.reply);
       }
     }
   }).catch(() => {});
 
-  // Poll /api/state at ~20 Hz
   let polling = false;
+  let firstSnap = true;
   async function pollState() {
     if (polling) return;
     polling = true;
@@ -822,21 +1780,34 @@
       const r = await fetch("/api/state");
       const st = await r.json();
       if (st && st.ok) {
-        latestState = st;
-        syncScene(st);
         updateHUD(st);
+        syncScene(st);
+        if (firstSnap && latestSelectedWorm && latestSelectedWorm.spine) {
+          camTarget.copy(desiredTarget);
+          const pr = CAM_PRESETS[activeCamPreset] || CAM_PRESETS.full;
+          const sp = latestSelectedWorm.spine;
+          const dx = sp[sp.length - 1][0] - sp[0][0];
+          const dz = sp[sp.length - 1][1] - sp[0][1];
+          const dl = Math.hypot(dx, dz) || 1.0;
+          camTheta = Math.atan2(dx / dl, -dz / dl) + pr.thetaOffset;
+          camDist = desiredDist;
+          applyCamera();
+          firstSnap = false;
+        }
       }
-    } catch (e) {
-      // ignore transient errors
-    } finally {
-      polling = false;
-    }
+    } catch (_) {}
+    polling = false;
   }
-  setInterval(pollState, 50);
+
   pollState();
+  setInterval(pollState, 110);
 
   function animate() {
     requestAnimationFrame(animate);
+    camTarget.lerp(desiredTarget, 0.12);
+    camDist += (desiredDist - camDist) * 0.12;
+    camPhi += (desiredPhi - camPhi) * 0.12;
+    applyCamera();
     renderer.render(scene, camera);
   }
   animate();

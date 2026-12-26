@@ -674,6 +674,7 @@ class WormSpecimen:
             "trail": list(self.trail),
             "recent_events": list(self.events)[-6:],
             "muscle_rms": round(float(np.sqrt(np.mean(self.muscles ** 2))), 3),
+            "muscle_activity": [int(round(float(x) * 100.0)) for x in self.muscles],
         }
         if include_xray:
             # Quantize 302 neuron activities to 0..100 integers for super-fast JSON transfer
@@ -847,6 +848,7 @@ class WormMindWorld:
             "names": self.connectome.neuron_names,
             "positions": [[round(float(p[0]), 3), round(float(p[1]), 3), round(float(p[2]), 3)] for p in self.connectome.positions],
             "roles": [int(r) for r in self.connectome.role_code],
+            "muscle_names": self.connectome.muscle_names,
         }
 
     def get_state(self) -> dict:

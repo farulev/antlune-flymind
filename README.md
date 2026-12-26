@@ -18,13 +18,19 @@ Biophysical FlyWire v783 whole-brain connectome (138,639 neurons, 54.49M synapse
 
 ![FlyMind Telemetry, Aging ODE, Metabolism & Embodied Chat](docs/screenshots/latest_final_math_llm.png)
 
-### 2. Antlune WormMind 3D (*Caenorhabditis elegans*)
+### 2. Antlune WormMind 3D v2 (*Caenorhabditis elegans*, full-detail OpenWorm anatomy)
 
 Full OpenWorm `c302` / Cook et al. (2019) hermaphrodite connectome (302 neurons, 3,638 chemical synapses, 2,168 gap junctions, 95 body-wall muscles) driving agar resistive-force-theory (RFT) sinusoidal locomotion, omega-turns, chemotaxis, and 6 interactive behavioral trials.
 
-| WormMind 3D Overview & Trials | Agar Locomotion Close-Up |
+WormMind 3D v2 renders the worm large and in full anatomical detail, using the real OpenWorm 3D morphology dataset (`wormmind/static/openworm_anatomy_3d.json`, built from 303 OpenWorm `c302` NeuroML2 cell morphologies): 303 somata and 1,738 neurite polylines (4,314 segments) placed in body-local coordinates, so the whole nervous system bends smoothly with crawling. The anatomy layers include a translucent cuticle with circumferential annuli, all 95 individual rhomboid body-wall muscle cells arranged in 4 quadrants and contracting live from connectome muscle activity, a two-bulb muscular pharynx with a pulsing three-part grinder, an intestine of 20 paired cells with lipid granules, and a U-shaped gonad with eggs and vulva. Macro camera presets (`Всё тело`, `Голова и глотка`, `Середина тела`, `Хвост`) and layer toggles (`Кутикула`, `Мышцы (95)`, `Нейроны (302)`, `Органы`, `Градиенты`, `Рентген 302`) let you inspect every region.
+
+| Whole Body Overview (Macro Framing) | Head and Pharynx Macro |
 |---|---|
-| ![WormMind Overview](docs/screenshots/wormmind_overview.png) | ![WormMind Close-Up](docs/screenshots/wormmind_closeup.png) |
+| ![WormMind v2 Overview](docs/screenshots/wormmind_v2_overview.png) | ![WormMind v2 Head Macro](docs/screenshots/wormmind_v2_head_macro.png) |
+
+| Midbody Macro (Muscles, Intestine, Gonad) | X-Ray View of the 302 Neurons |
+|---|---|
+| ![WormMind v2 Midbody Macro](docs/screenshots/wormmind_v2_midbody_macro.png) | ![WormMind v2 X-Ray 302](docs/screenshots/wormmind_v2_xray_302.png) |
 
 ### 3. Unified Antlune Desktop App & Embodied Organism Chat
 
@@ -50,6 +56,7 @@ All 9 artificial-life worlds and biological connectome simulations run inside [A
 - **Whole-Brain Connectome**: Real **OpenWorm `c302`** / Cook et al. (2019) *C. elegans* hermaphrodite connectome (`connectome/herm_full_edgelist.csv`, `owmeta_cache.json`, `Bentley_et_al_2016_expression.csv`) containing all **302 named neurons**, **3,638 chemical synapses**, **2,168 electrical gap junctions**, **95 body-wall muscles**, and **22 pharyngeal muscles**.
 - **Agar Biomechanics**: Resistive-force-theory (RFT) sinusoidal undulation, forward/reverse wave propagation, omega-turn reorientations, and gradient chemotaxis.
 - **6 Behavioral Trials**: Interactive sensory, touch, chemotaxis, and neuromodulatory trials (`wormmind_engine.py`, `wormmind_service.py`, `static/index.html`).
+- **v2 Anatomical 3D Model**: Real OpenWorm `c302` NeuroML2 (VirtualWorm) 3D morphological reconstructions, exported as `static/openworm_anatomy_3d.json` (303 cell morphologies, 1,738 neurite polylines, 4,314 segments) and rendered in body-local coordinates that follow the crawling body. Anatomy layers: translucent cuticle with annuli, 95 individual 4-quadrant body-wall muscles driven by per-muscle activity from the engine, two-bulb pharynx with pulsing grinder, intestine with 20 paired cells and granules, U-shaped gonad with eggs and vulva, nerve ring, ventral and dorsal nerve cords, commissures, and amphid dendrites. Macro camera presets and layer toggles are built into the UI.
 
 ### 3. Embodied LLM Supermind (`embodied_chat/`)
 - Connects local or cloud language models (via Ollama) to live connectome telemetry (firing rates, active behavior state, energy, hunger, dopamine, octopamine, serotonin, physiological stress).
@@ -71,7 +78,7 @@ The next core research milestone is **weight-level online LoRA adaptation** of a
 ## Quick Start
 
 ### WormMind 3D (ready out of the box)
-All OpenWorm `c302` connectome files are included in `wormmind/connectome/`.
+All OpenWorm `c302` connectome files are included in `wormmind/connectome/`, and the v2 3D morphology dataset is included as `wormmind/static/openworm_anatomy_3d.json`.
 
 ```bash
 cd wormmind
