@@ -1,0 +1,151 @@
+{
+  "source": "NeLy-EPFL/flygym NeuroMechFly v2 micro-CT Drosophila melanogaster",
+  "wing_pivots": {
+    "l": [
+      -0.094,
+      0.1814,
+      -0.3698
+    ],
+    "r": [
+      -0.094,
+      0.1814,
+      0.3698
+    ]
+  },
+  "leg_pivots": {
+    "lf": {
+      "hip": [
+        0.2894,
+        -0.2302,
+        -0.1716
+      ],
+      "knee_dy": -1.0707
+    },
+    "rf": {
+      "hip": [
+        0.2894,
+        -0.2302,
+        0.1716
+      ],
+      "knee_dy": -1.0707
+    },
+    "lm": {
+      "hip": [
+        -0.1069,
+        -0.4822,
+        -0.1249
+      ],
+      "knee_dy": -0.9651
+    },
+    "rm": {
+      "hip": [
+        -0.1069,
+        -0.4822,
+        0.1249
+      ],
+      "knee_dy": -0.9651
+    },
+    "lh": {
+      "hip": [
+        -0.3337,
+        -0.4966,
+        -0.087
+      ],
+      "knee_dy": -1.0357
+    },
+    "rh": {
+      "hip": [
+        -0.3337,
+        -0.4966,
+        0.087
+      ],
+      "knee_dy": -1.0357
+    }
+  },
+  "parts": {
+    "thorax": {
+      "offset": 0,
+      "count": 6000
+    },
+    "head": {
+      "offset": 18000,
+      "count": 33174
+    },
+    "eyes": {
+      "offset": 117522,
+      "count": 12000
+    },
+    "proboscis": {
+      "offset": 153522,
+      "count": 11994
+    },
+    "abdomen_amber": {
+      "offset": 189504,
+      "count": 17994
+    },
+    "abdomen_dark": {
+      "offset": 243486,
+      "count": 11988
+    },
+    "l_wing": {
+      "offset": 279450,
+      "count": 5997
+    },
+    "r_wing": {
+      "offset": 297441,
+      "count": 5997
+    },
+    "halteres": {
+      "offset": 315432,
+      "count": 4944
+    },
+    "lf_upper": {
+      "offset": 330264,
+      "count": 7728
+    },
+    "lf_lower": {
+      "offset": 353448,
+      "count": 33882
+    },
+    "rf_upper": {
+      "offset": 455094,
+      "count": 7728
+    },
+    "rf_lower": {
+      "offset": 478278,
+      "count": 33882
+    },
+    "lm_upper": {
+      "offset": 579924,
+      "count": 8388
+    },
+    "lm_lower": {
+      "offset": 605088,
+      "count": 23994
+    },
+    "rm_upper": {
+      "offset": 677070,
+      "count": 8388
+    },
+    "rm_lower": {
+      "offset": 702234,
+      "count": 23994
+    },
+    "lh_upper": {
+      "offset": 774216,
+      "count": 12000
+    },
+    "lh_lower": {
+      "offset": 810216,
+      "count": 28485
+    },
+    "rh_upper": {
+      "offset": 895671,
+      "count": 12000
+    },
+    "rh_lower": {
+      "offset": 931671,
+      "count": 28485
+    }
+  }
+}

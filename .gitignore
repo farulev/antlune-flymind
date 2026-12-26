@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.log
+*.sqlite
+*.db
+data/
+logs/
+build-*/
+bin/
+obj/
+*.exe
+*.bak*
+_float_probe.json
+flywire_v783_csc.npz

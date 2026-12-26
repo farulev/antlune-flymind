@@ -1,0 +1,30 @@
+{
+  "total_points": 33500,
+  "flywire_points": 24500,
+  "cortex_points": 9000,
+  "regions": [
+    "optic_lobe",
+    "central_brain",
+    "mushroom_body",
+    "central_complex",
+    "sensory_olfactory",
+    "descending_motor",
+    "neuromodulatory",
+    "cortex_sensory",
+    "cortex_associative",
+    "cortex_motor"
+  ],
+  "region_counts": {
+    "optic_lobe": 8500,
+    "central_brain": 5500,
+    "mushroom_body": 3200,
+    "central_complex": 2000,
+    "sensory_olfactory": 2200,
+    "descending_motor": 1300,
+    "neuromodulatory": 1800,
+    "cortex_sensory": 3000,
+    "cortex_associative": 4000,
+    "cortex_motor": 2000
+  },
+  "bytes": 435500
+}
