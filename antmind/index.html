@@ -1,0 +1,40 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>ANTLUNE · AntMind</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b141a;color:#e5efee;font:14px/1.48 'Segoe UI',sans-serif;overflow:hidden}
+header,.row,.toolbar,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{height:58px;background:#0c181f;border-bottom:1px solid #293d47;padding:0 18px;gap:16px}
+a{color:#92d8d0}
+header b{font-size:18px;letter-spacing:.02em}header b span{color:#62ceba}nav{display:flex;gap:6px;margin-left:auto}
+button{color:#c6d9db;background:#172831;border:1px solid #314854;border-radius:8px;padding:7px 12px;font:inherit;font-weight:550;cursor:pointer}
+button:hover{background:#234050}button.on{color:#0a2b27;background:#80e1cc;border-color:transparent}
+main{display:grid;grid-template-columns:minmax(0,1fr) 292px;height:calc(100vh - 58px)}
+#viewport{position:relative;min-width:0;min-height:0;overflow:hidden;background:radial-gradient(ellipse at center,#24343b 0%,#141f25 70%,#0d161b)}
+#viewport>canvas{position:absolute;inset:0;display:block;touch-action:none}
+aside{background:#0d1a21;padding:16px 18px;border-left:1px solid #293d47;overflow:auto}
+em{display:block;color:#84cabd;font:italic 15px Georgia}h1{font-size:21px;line-height:1.15;margin:5px 0 11px}
+h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#92aeb8;margin:16px 0 8px}
+small,p{font-size:13px;color:#a6bbc3}p{margin:8px 0 11px}
+.row{justify-content:space-between;font-size:13px;border-bottom:1px solid #20333b;padding:5px 0}
+output{color:#92f2db;font-variant-numeric:tabular-nums}#units{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}
+#units i{background:#65dbc3;height:8px;border-radius:2px}.toolbar{position:absolute;left:16px;top:14px;z-index:2}
+footer{position:absolute;bottom:14px;left:18px;right:18px;justify-content:space-between;color:#c2d5da;pointer-events:none}
+#info{font-size:12px;background:#081820db;padding:7px 10px;border-radius:8px;max-width:90%}
+#mode{color:#ffcb86;font-size:13px;border-left:2px solid #e8ad61;padding-left:9px;margin:10px 0 15px}
+#graph{width:100%;height:64px}#state{font-size:14px;font-weight:600;color:#f4cd8a}#model{padding-top:6px}
+[hidden]{display:none!important}.key{font-size:11px;letter-spacing:.12em;color:#93acb6;text-transform:uppercase}
+select{background:#142934;color:#def7ee;border:1px solid #335259;width:100%;padding:8px;margin:6px 0 10px;border-radius:6px}
+.toolbar2 button{font-size:12px;padding:7px 8px}#detail{overflow-wrap:anywhere;font-size:12px;color:#8fb7bf}
+#toggle{font-size:12px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr) 238px}aside{padding:10px 12px}header{gap:8px;padding:0 10px}button{padding:6px 9px}header b{font-size:16px}}
+</style></head>
+<body><header><b>ANTLUNE <span>AntMind</span></b>
+<nav><button data-tab="walk">Движение</button><button data-tab="brain">Мозг CRANTb</button><button data-tab="atlas">Cataglyphis</button><button data-tab="scan">Скан тела</button><button data-tab="pbt">Связи PBt</button></nav></header>
+<main><section id="viewport">
+<div class="toolbar" id="controls"><button id="reset">Сбросить вид</button></div>
+<div class="toolbar" id="motion" hidden><button id="pauseAnt">Пауза</button><button id="toggleView">Вся арена</button><button id="silence">Отключить сеть</button><button id="again">Сначала</button></div>
+<footer><span id="info"></span></footer></section>
+<aside><em id="species"></em><h1 id="title"></h1><p id="mode"></p><div id="panel"></div><h2>Данные</h2><p id="detail"></p></aside></main>
+<script src="three.min.js"></script><script src="circuit.js"></script><script src="compass.js"></script><script src="brain.js"></script><script src="cables.js"></script><script src="world.js"></script><script src="motion.js"></script><script src="scene.js"></script>
+</body></html>

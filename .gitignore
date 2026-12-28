@@ -6,7 +6,11 @@ venv/
 *.log
 *.sqlite
 *.db
-data/
+/data/
+flymind/data/
+wormmind/data/
+native_cache*/
+fly_brain_app/node_modules/
 logs/
 build-*/
 bin/

@@ -7,20 +7,23 @@ Stage 2 Complete Project:
   Biological Sex, Courtship Wing-Song, Mating & Genetic Offspring!
 """
 import ast
+import atexit
 import json
+import logging
+import math
 import mimetypes
 import os
 import re
+import shutil
+import sys
 import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from flymind_engine import FlyMindBrain
-from flymind_organism import MultiFlyWorld, PRESET_SUBSTANCES, VALID_INTENTIONS, clamp, sanitize_text
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FLY_BRAIN_DIST = os.path.join(BASE_DIR, "fly_brain_app", "dist")
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 BRAIN_MAP_PATH = os.path.join(STATIC_DIR, "brain_3d_map.npz")
 
@@ -33,6 +36,9 @@ _CANDIDATE_NPZ = [
 NPZ_PATH = next((p for p in _CANDIDATE_NPZ if p and os.path.exists(p)), _CANDIDATE_NPZ[1])
 
 PORT = int(os.environ.get("ANTLUNE_FLYMIND_PORT", "18481"))
+NATIVE_PORT = int(os.environ.get("ANTLUNE_NATIVE_PORT", "18485"))
+SNAPSHOT_PATH = os.environ.get("ANTLUNE_SNAPSHOT_PATH") or os.path.join(BASE_DIR, "state_snapshot.json")
+LOG = logging.getLogger("flymind.service")
 ANTLUNE_AI_URL = os.environ.get("ANTLUNE_AI_URL", "http://127.0.0.1:18400/v1/chat/completions")
 OLLAMA_URLS = [
     os.environ.get("OLLAMA_URL", "http://172.24.80.1:11434/api/chat"),
@@ -200,11 +206,53 @@ def parse_executable_ai(raw: str) -> dict:
     }
 
 
-WORLD: MultiFlyWorld | None = None
-BRAIN: FlyMindBrain | None = None
+# The HTTP server and static files must be available while SciPy and CUDA load.
+# Publish each completed component only once; never expose a half-restored world.
+WORLD = BRAIN = None
+_native = None
+_world_error = _native_error = ""
+_pending_pause = None
+_startup_lock = threading.Lock()
+_snapshot_lock = threading.Lock()
+
+
+def _native_info():
+    with _startup_lock:
+        module, error = _native, _native_error
+    status = "error" if error else "loading"
+    if module is not None and not error:
+        status = module.get_status()
+        error = module.get_error() or ""
+    srv = module.get_server() if module is not None and status == "ready" else None
+    return {"status": status, "port": NATIVE_PORT, "error": error,
+            "running": bool(srv and srv.running and not srv.external_pause and srv.clients),
+            "graph": ({"neurons":srv.assets.N, "edges":srv.assets.edge_count,
+                       "min_synapses":srv.assets.p["minSyn"],
+                       "transmission":srv.assets.transmission} if srv else {}),
+            "performance": srv.telemetry if srv else {}}
+
+
+def _world_info():
+    with _startup_lock:
+        ready, error = WORLD is not None, _world_error
+    status = "error" if error else ("ready" if ready else "loading")
+    return {"ok": status == "ready", "status": status, "error": error}
+
+
+def _save_snapshot():
+    # Serialise the final file swap as well as collection of the snapshot.
+    with _snapshot_lock:
+        WORLD.save_snapshot(SNAPSHOT_PATH)
+
+
+class FlyMindServer(ThreadingHTTPServer):
+    request_queue_size = 64
 
 
 class FlyMindHandler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    timeout = 30
+
     def log_message(self, format, *args):
         return
 
@@ -214,6 +262,10 @@ class FlyMindHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(raw)
 
@@ -221,16 +273,46 @@ class FlyMindHandler(BaseHTTPRequestHandler):
         if not os.path.isfile(fpath):
             self.send_error(404, "Not found")
             return
-        ctype, _ = mimetypes.guess_type(fpath)
-        if fpath.endswith(".bin") or not ctype:
+        if fpath.endswith((".bin", ".mesh", ".flyg", ".flyn", ".flys", ".npz")):
             ctype = "application/octet-stream"
+        elif fpath.endswith(".html"):
+            ctype = "text/html; charset=utf-8"
+        elif fpath.endswith(".wasm"):
+            ctype = "application/wasm"
+        elif fpath.endswith(".js") or fpath.endswith(".mjs"):
+            ctype = "application/javascript; charset=utf-8"
+        elif fpath.endswith(".css"):
+            ctype = "text/css; charset=utf-8"
+        elif fpath.endswith(".json"):
+            ctype = "application/json; charset=utf-8"
+        elif fpath.endswith(".xml"):
+            ctype = "application/xml; charset=utf-8"
+        else:
+            ctype, _ = mimetypes.guess_type(fpath)
+            ctype = ctype or "application/octet-stream"
         with open(fpath, "rb") as f:
-            data = f.read()
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+            st = os.fstat(f.fileno())
+            html = fpath.endswith(".html")
+            tag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+            cached = not html and self.headers.get("If-None-Match") == tag
+            self.send_response(304 if cached else 200)
+            if not cached:
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(st.st_size))
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+            self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+            self.send_header("Cross-Origin-Resource-Policy", "cross-origin")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            if html:
+                self.send_header("Cache-Control", "no-store")
+            else:
+                self.send_header("ETag", tag)
+                # Only Vite's content-hashed bundles can bypass revalidation.
+                hashed = re.search(r"-[\w-]{8}\.(js|css|wasm)$", os.path.basename(fpath))
+                self.send_header("Cache-Control", "max-age=31536000, immutable" if hashed else "no-cache")
+            self.end_headers()
+            if not cached:
+                shutil.copyfileobj(f, self.wfile, length=256 * 1024)
 
     def _read_json(self) -> dict:
         ln = int(self.headers.get("Content-Length", "0") or "0")
@@ -243,7 +325,17 @@ class FlyMindHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in ("/", "/index.html"):
+        if path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
+
+        if path == "/":
+            arena_p = os.path.join(FLY_BRAIN_DIST, "arena.html")
+            if os.path.isfile(arena_p):
+                return self._send_file(arena_p)
+            return self._send_file(os.path.join(STATIC_DIR, "index.html"))
+        if path == "/legacy":
             return self._send_file(os.path.join(STATIC_DIR, "index.html"))
         if path.startswith("/static/"):
             rel = path[len("/static/"):].lstrip("/")
@@ -251,14 +343,22 @@ class FlyMindHandler(BaseHTTPRequestHandler):
                 self.send_error(403)
                 return
             return self._send_file(os.path.join(STATIC_DIR, rel))
+        if path == "/api/flymind/native":
+            return self._send_json(_native_info())
         if path == "/api/flymind/health":
-            act = WORLD.get_active()
+            info = _world_info()
+            info.update(service="Antlune FlyMind 3D", port=PORT, native=_native_info())
+            if info["status"] != "ready":
+                # HTTP is healthy while the colony is still loading.
+                info.update(ok=info["status"] == "loading", ready=False)
+                return self._send_json(info)
+            with WORLD.lock:
+                active_id = WORLD.get_active().id if WORLD.specimens else ""
+                count = len(WORLD.specimens)
             return self._send_json({
-                "ok": True,
-                "service": "Antlune FlyMind 3D",
-                "port": PORT,
-                "active_specimen": act.id,
-                "specimen_count": len(WORLD.specimens),
+                **info, "ready": True,
+                "active_specimen": active_id,
+                "specimen_count": count,
                 "n_total_neurons": BRAIN.n_total_neurons,
                 "n_flywire_neurons": BRAIN.n_flywire,
                 "n_cortex_neurons": BRAIN.n_cortex,
@@ -267,20 +367,102 @@ class FlyMindHandler(BaseHTTPRequestHandler):
                 "paused": bool(getattr(WORLD, "paused", False)),
             })
         if path == "/api/flymind/state":
-            st = WORLD.get_state()
+            info = _world_info()
+            if not info["ok"]:
+                return self._send_json(info, 503 if info["status"] == "loading" else 500)
+            try:
+                st = WORLD.get_state()
+            except StopIteration:
+                # The last specimen can be removed before the next selection.
+                st = {"active_id": "", "specimens": [], "paused": bool(WORLD.paused)}
             st["server_time_ms"] = round(time.time() * 1000.0, 1)
+            try:
+                st["ui_version"] = int(os.path.getmtime(os.path.join(STATIC_DIR, "index.html")))
+            except Exception:
+                st["ui_version"] = 0
+            st["engine"] = "Lulzx/fly-brain"
             return self._send_json(st)
+
+        # Serve built Lulzx/fly-brain assets (arena.html, index.html, structures.html, assets/*, data/*, body/*, vision/*, lif.wasm)
+        rel = path.lstrip("/")
+        if rel and ".." not in rel:
+            cand = os.path.join(FLY_BRAIN_DIST, rel)
+            if os.path.isdir(cand):
+                cand = os.path.join(cand, "index.html")
+            if os.path.isfile(cand):
+                return self._send_file(cand)
 
         self.send_error(404)
 
     def do_POST(self):
+        global _pending_pause
         path = urlparse(self.path).path
         data = self._read_json()
+        if path == "/api/flymind/pause":
+            # The WPF tab can be switched before the saved colony has loaded.
+            with _startup_lock:
+                queued = WORLD is None and not _world_error
+                if queued:
+                    _pending_pause = bool(data.get("paused", not _pending_pause))
+                    paused = _pending_pause
+            if queued:
+                return self._send_json({"ok": True, "paused": paused, "status": "loading"})
+        info = _world_info()
+        if not info["ok"]:
+            return self._send_json(info, 503 if info["status"] == "loading" else 500)
+
+        if path == "/api/flymind/sync_engine":
+            # Preserve the last recoverable roster and positions from a pre-upgrade
+            # browser-only session, separately from the durable colony snapshot.
+            if "backend" not in data and data.get("colony_total", 0):
+                with _snapshot_lock:
+                    old = os.path.join(os.path.dirname(SNAPSHOT_PATH), "pre_upgrade_telemetry.json")
+                    if not os.path.exists(old):
+                        with open(old, "x", encoding="utf-8") as file:
+                            json.dump(data, file, ensure_ascii=False)
+            with WORLD.lock:
+                for af in data.get("active_adults", []) or []:
+                    sid = str(af.get("id", ""))
+                    sp = WORLD.specimens.get(sid)
+                    if sp:
+                        # Map arena cm (-4..4) to normalized 0..1 room coordinates for backend state compatibility
+                        R = float(data.get("arena_radius_cm", 4.0) or 4.0)
+                        sp.x = max(0.02, min(0.98, 0.5 + float(af.get("x", 0.0)) / (2.0 * R)))
+                        sp.y = max(0.02, min(0.98, 0.5 + float(af.get("y", 0.0)) / (2.0 * R)))
+                        sp.z = max(0.0, float(af.get("z", 0.13)) / 1.4)
+                        sp.yaw = float(af.get("yaw", sp.yaw))
+                        sp.behavior = "flying" if af.get("flying") else "walking"
+                for pa in data.get("pre_adults", []) or []:
+                    sid = str(pa.get("id", ""))
+                    sp = WORLD.specimens.get(sid)
+                    if sp:
+                        R = float(data.get("arena_radius_cm", 4.0) or 4.0)
+                        sp.x = max(0.02, min(0.98, 0.5 + float(pa.get("x", 0.0)) / (2.0 * R)))
+                        sp.y = max(0.02, min(0.98, 0.5 + float(pa.get("y", 0.0)) / (2.0 * R)))
+                        sp.z = 0.015
+                        sp.yaw = float(pa.get("yaw", sp.yaw))
+            return self._send_json({"ok": True})
 
         # --- Room & Time ---
+        if path == "/api/flymind/synaptic_transmission":
+            en = bool(data.get("enabled", True))
+            with WORLD.lock:
+                BRAIN.synaptic_transmission = en
+                srv = _native.get_server() if _native else None
+                if srv is not None:
+                    srv.assets.transmission = en
+                if not en:
+                    BRAIN.flatline()
+                    for _s in WORLD.specimens.values():
+                        _s.brain_rates = {}
+            return self._send_json({"ok": True, "synaptic_transmission": BRAIN.synaptic_transmission})
+
         if path == "/api/flymind/pause":
             with WORLD.lock:
                 WORLD.paused = bool(data.get("paused", not WORLD.paused))
+                srv = _native.get_server() if _native else None
+                if srv is not None:
+                    srv.external_pause = WORLD.paused
                 if not WORLD.paused:
                     WORLD.last_tick_ts = time.time()
             return self._send_json({"ok": True, "paused": bool(WORLD.paused)})
@@ -304,6 +486,21 @@ class FlyMindHandler(BaseHTTPRequestHandler):
                 WORLD.auto_supply = bool(data.get("enabled", not WORLD.auto_supply))
                 WORLD._log("Автопополнение еды и воды: " + ("ВКЛ" if WORLD.auto_supply else "ВЫКЛ") + ".")
             return self._send_json({"ok": True, "auto_supply": WORLD.auto_supply})
+
+        if path == "/api/flymind/move_dish":
+            with WORLD.lock:
+                res = WORLD.move_dish(str(data.get("kind", "food")), float(data.get("x", 0.5)), float(data.get("y", 0.5)))
+            return self._send_json({"ok": True, **res})
+
+        if path in ("/api/experiment", "/api/flymind/experiment", "/api/stimulate", "/api/ablate"):
+            action = str(data.get("action", ""))
+            if not action:
+                action = "ablate" if path.endswith("ablate") else ("stimulate" if path.endswith("stimulate") else "reset")
+            with WORLD.lock:
+                if not hasattr(WORLD, "brain_exp"):
+                    WORLD.brain_exp = {"stim": {}, "ablate": set()}
+                res = WORLD.brain_experiment(action, str(data.get("target", "")), data.get("on", None))
+            return self._send_json({"ok": True, "brain_exp": res})
 
         if path == "/api/flymind/stimulus":
             stype = str(data.get("type", "light"))
@@ -577,6 +774,74 @@ class FlyMindHandler(BaseHTTPRequestHandler):
             d = WORLD.set_diet(diet_id)
             return self._send_json({"ok": True, "diet": d})
 
+        if path == "/api/flymind/ask":
+            body = data
+            q = str(body.get("question", body.get("q", ""))).strip()
+            if not q:
+                return self._send_json({"ok": False, "error": "empty question"}, 400)
+            expr = q.replace(",", ".").replace("^", "**").replace("x", "*").replace("х", "*")
+            allowed_funcs = {"sqrt": math.sqrt, "sin": math.sin, "cos": math.cos, "abs": abs, "round": round, "pow": pow, "pi": math.pi}
+            try:
+                tree = ast.parse(expr, mode="eval")
+                def _ev(node):
+                    if isinstance(node, ast.Expression): return _ev(node.body)
+                    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)): return node.value
+                    if isinstance(node, ast.BinOp):
+                        l, r = _ev(node.left), _ev(node.right)
+                        return {ast.Add: lambda a,b: a+b, ast.Sub: lambda a,b: a-b, ast.Mult: lambda a,b: a*b, ast.Div: lambda a,b: a/b, ast.Pow: lambda a,b: a**b, ast.Mod: lambda a,b: a%b}[type(node.op)](l, r)
+                    if isinstance(node, ast.UnaryOp):
+                        v = _ev(node.operand); return -v if isinstance(node.op, ast.USub) else +v
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in allowed_funcs:
+                        return allowed_funcs[node.func.id](*[_ev(a) for a in node.args])
+                    if isinstance(node, ast.Name) and node.id in allowed_funcs:
+                        return allowed_funcs[node.id]
+                    raise ValueError("not math")
+                val = _ev(tree)
+                ans = str(int(val)) if isinstance(val, float) and val.is_integer() else str(round(val, 6))
+                return self._send_json({"ok": True, "answer": f"{q} = {ans}", "result": val, "mode": "math"})
+            except Exception:
+                neural_pkt = {}
+                try:
+                    srv = _native.get_server() if _native else None
+                    if srv and srv.flies:
+                        f0 = next(iter(srv.flies.values()))
+                        neural_pkt = f0.encode_neural_packet()
+                        ql = q.lower()
+                        if any(k in ql for k in ("еда", "есть", "жрать", "feed", "eat", "голод")):
+                            f0.llm_goal = "feed"; f0.llm_drives["oa_bias"] = 35.0
+                        elif any(k in ql for k in ("чист", "groom", "умой")):
+                            f0.llm_goal = "groom"; f0.llm_drives["groom_bias"] = 30.0
+                        elif any(k in ql for k in ("отдох", "стоп", "rest", "стой")):
+                            f0.llm_goal = "rest"
+                        elif any(k in ql for k in ("ищи", "гуляй", "explore")):
+                            f0.llm_goal = "explore"
+                except Exception:
+                    pass
+                ans_text = (
+                    f"[Нейро-LLM мост | {neural_pkt.get('total_neurons', 165122):,} н. | кора {neural_pkt.get('cortex_hz', 0)} Гц | "
+                    f"DN ходьбы {neural_pkt.get('dn_fwd_hz', 0)} Гц | MN9 {neural_pkt.get('mn9_feed_hz', 0)} Гц] "
+                    f"Состояние: {neural_pkt.get('behavior', 'active')}, трегалоза {int(neural_pkt.get('physio',{}).get('trehalose',0.78)*100)}%."
+                )
+                return self._send_json({"ok": True, "answer": ans_text, "neural": neural_pkt, "mode": "neural_llm"})
+
+        if path == "/api/specimen/remove":
+            sid = str(data.get("id", ""))
+            with WORLD.lock:
+                removed = bool(sid and WORLD.specimens.pop(sid, None) is not None)
+                if removed and WORLD.active_id == sid:
+                    WORLD.active_id = next(iter(WORLD.specimens.keys()), "")
+            if removed:
+                _save_snapshot()
+                return self._send_json({"ok": True, "removed": sid, "count": len(WORLD.specimens)})
+            return self._send_json({"ok": False, "error": "not_found", "count": len(WORLD.specimens)})
+
+        if path == "/api/specimen/clear":
+            with WORLD.lock:
+                WORLD.specimens.clear()
+                WORLD.active_id = ""
+            _save_snapshot()
+            return self._send_json({"ok": True, "count": 0})
+
         if path == "/api/flymind/brain_tier":
             sid = data.get("specimen_id") or data.get("id") or None
             tier = str(data.get("tier", "")).strip()
@@ -600,9 +865,15 @@ class FlyMindHandler(BaseHTTPRequestHandler):
             if action == "spawn_swarm":
                 cnt = int(data.get("count", 6))
                 sw = WORLD.spawn_swarm(cnt)
+                _save_snapshot()
                 return self._send_json({"ok": True, "swarm": sw})
+            if action == "seed_colony":
+                WORLD.seed_observable_colony()
+                _save_snapshot()
+                return self._send_json({"ok": True, "specimen_count": len(WORLD.specimens)})
             enabled = bool(data.get("enabled", not WORLD.swarm_enabled))
             sw = WORLD.set_swarm(enabled)
+            _save_snapshot()
             return self._send_json({"ok": True, "swarm": sw})
 
                 # --- AI Researcher / Lab Mentor Chat (outside neurobiologist guide) ---
@@ -850,7 +1121,8 @@ def random_interval() -> float:
 
 def brain_worker():
     while True:
-        if getattr(WORLD, "paused", False):
+        _nsrv = native_sim_server.get_server() if native_sim_server else None
+        if getattr(WORLD, "paused", False) or (_nsrv is not None and _nsrv.running and _nsrv.clients):
             time.sleep(0.25)
             continue
         t0 = time.perf_counter()
@@ -866,30 +1138,128 @@ def brain_worker():
 
 
 def sim_worker():
+    last_save = time.time()
     while True:
         if getattr(WORLD, "paused", False):
-            # Paused: skip all brain LIF/STDP/FBA/physics ticks, sleep cheaply so CPU drops to ~0%
             time.sleep(0.25)
             continue
         t0 = time.perf_counter()
         try:
             WORLD.tick()
+            if time.time() - last_save > 15.0:
+                _save_snapshot()
+                last_save = time.time()
         except Exception as e:
             WORLD._log(f"Sim error: {e}")
         elapsed = time.perf_counter() - t0
         time.sleep(max(0.03, 0.12 - elapsed))
 
 
+def _snapshot_saver():
+    while True:
+        time.sleep(30)
+        try:
+            _save_snapshot()
+        except Exception:
+            LOG.exception("Could not save colony")
+
+
+def _start_world():
+    global WORLD, BRAIN, _world_error
+    global PRESET_SUBSTANCES, VALID_INTENTIONS, clamp, sanitize_text
+    started = time.perf_counter()
+    try:
+        from flymind_engine import FlyMindBrain
+        from flymind_organism import MultiFlyWorld, PRESET_SUBSTANCES, VALID_INTENTIONS, clamp, sanitize_text
+
+        brain = FlyMindBrain(NPZ_PATH, BRAIN_MAP_PATH)
+        world = MultiFlyWorld(brain)
+        if not world.load_snapshot(SNAPSHOT_PATH):
+            # Keep the existing empty/dead colony reset, but never overwrite an
+            # unreadable snapshot or partially restored live colony.
+            if os.path.exists(SNAPSHOT_PATH):
+                with open(SNAPSHOT_PATH, encoding="utf-8") as file:
+                    specs = json.load(file)["specimens"]
+                if not isinstance(specs, list) or any(sp.get("alive", True) for sp in specs):
+                    raise ValueError("Cannot restore colony. The original snapshot was preserved.")
+            else:
+                os.makedirs(os.path.dirname(os.path.abspath(SNAPSHOT_PATH)), exist_ok=True)
+            # For an empty installation or colony, start one CNS. User-requested
+            # swarm creation is separate. Preserve the previous file for recovery.
+            if os.path.isfile(SNAPSHOT_PATH):
+                import shutil
+                shutil.copy2(SNAPSHOT_PATH, SNAPSHOT_PATH+'.empty-'+str(time.time_ns()))
+            world.specimens.clear()
+            world._next_num = 1
+            single = world.create_specimen(mode="biology",sex="female",start_stage="adult")
+            single.brain_tier = "bio_138k"
+            single.age_days = 10.
+            single.x, single.y, single.z = .5, .5, .1
+            single.sync_stage_name()
+            world.swarm_enabled = False
+            world.save_snapshot(SNAPSHOT_PATH)
+        world.brain_async = True
+        with _startup_lock:
+            if _pending_pause is not None:
+                world.paused = _pending_pause
+            BRAIN = brain
+            WORLD = world
+        atexit.register(_save_snapshot)
+        # Only the native or browser engine runs physics and spiking updates.
+        threading.Thread(target=_snapshot_saver, name="FlyMindSnapshot", daemon=True).start()
+        threading.Thread(target=llm_prefrontal_worker, name="FlyMindLLM", daemon=True).start()
+        LOG.info("World ready in %.3fs", time.perf_counter() - started)
+    except Exception as exc:
+        with _startup_lock:
+            _world_error = f"{type(exc).__name__}: {exc}"
+        LOG.exception("World initialization failed")
+
+
+def _start_native():
+    global _native, _native_error
+    try:
+        import native_sim_server
+
+        if not hasattr(native_sim_server, "get_status") or not hasattr(native_sim_server, "get_error"):
+            raise RuntimeError("The native server does not report readiness")
+        worker = native_sim_server.start_in_background(NATIVE_PORT)
+        with _startup_lock:
+            _native = native_sim_server
+        if worker is not None:
+            worker.join()
+            raise RuntimeError(native_sim_server.get_error() or "Native engine exited")
+    except Exception as exc:
+        with _startup_lock:
+            _native_error = f"{type(exc).__name__}: {exc}"
+        LOG.exception("Native engine unavailable")
+
+
 if __name__ == "__main__":
-    BRAIN = FlyMindBrain(NPZ_PATH, BRAIN_MAP_PATH)
-    WORLD = MultiFlyWorld(BRAIN)
-    WORLD.brain_async = True
-    tb = threading.Thread(target=brain_worker, daemon=True)
-    tb.start()
-    t = threading.Thread(target=sim_worker, daemon=True)
-    t.start()
-    tl = threading.Thread(target=llm_prefrontal_worker, daemon=True)
-    tl.start()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), FlyMindHandler)
-    print(f"Antlune FlyMind 3D running on http://127.0.0.1:{PORT} ({BRAIN.n_total_neurons:,} max neurons)")
-    server.serve_forever()
+    # Prefer the foreground simulation under contention, without changing
+    # the system power plan, realtime scheduling or any other process.
+    if sys.platform == "win32":
+        import ctypes
+        kernel = ctypes.windll.kernel32
+        kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x8000)  # ABOVE_NORMAL_PRIORITY_CLASS
+    # The hybrid controller imports this module by name to read the live WORLD.
+    sys.modules["flymind_service"] = sys.modules[__name__]
+    try:
+        logdir = os.path.join(os.environ.get("LOCALAPPDATA", BASE_DIR), "Terhon", "Native")
+        os.makedirs(logdir, exist_ok=True)
+        handler = logging.FileHandler(os.path.join(logdir, "flymind-service.log"), encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        LOG.addHandler(handler)
+        LOG.setLevel(logging.INFO)
+    except OSError:
+        LOG.warning("Unable to open FlyMind log", exc_info=True)
+    try:
+        # Bind before allocating models or touching the snapshot. A second
+        # launch that loses the port race must not start another simulation.
+        with FlyMindServer(("127.0.0.1", PORT), FlyMindHandler) as server:
+            LOG.info("HTTP listening on %d, native port %d", PORT, NATIVE_PORT)
+            threading.Thread(target=_start_world, name="FlyMindWorld", daemon=True).start()
+            threading.Thread(target=_start_native, name="FlyMindNative", daemon=True).start()
+            server.serve_forever()
+    except Exception:
+        LOG.exception("FlyMind HTTP server failed")
+        raise

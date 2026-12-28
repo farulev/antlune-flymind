@@ -227,6 +227,7 @@
       <button class="cam-btn active" data-mode="split" onclick="setViewMode('split')">Сплит: Муха + Мозг</button>
       <button class="cam-btn" data-mode="macro" onclick="setViewMode('macro')">Макро: муха</button>
       <button class="cam-btn" data-mode="room" onclick="setViewMode('room')">Камера 3D</button>
+      <button class="cam-btn" id="modelSwitchBtn" onclick="toggleFlyModel()" title="Переключить 3D-модель мухи">Модель: NeuroMechFly v2 (Micro-CT)</button>
     </div>
     <div class="status-pills">
       <span class="pill" id="behaviorPill">Полёт</span>
@@ -258,6 +259,25 @@
             <span id="brainPointsInfo">33 500 3D-нейронов в реальных координатах</span>
           </div>
           <div class="vp-hud" id="brainHud">Спайки: --<br/>Шаг: -- ms</div>
+        </div>
+        <div id="brainLabLabels" style="position:absolute;inset:0;pointer-events:none;z-index:4;"></div>
+        <div id="brainLabInfo" style="position:absolute;left:10px;bottom:118px;z-index:5;max-width:300px;background:rgba(8,12,18,0.86);border:1px solid #2a3a4d;border-radius:8px;padding:6px 9px;font-size:11px;line-height:1.35;color:#dbe7f3;display:none;"></div>
+        <div id="brainLabPanel" style="position:absolute;right:8px;top:58px;z-index:6;width:214px;background:rgba(8,12,18,0.88);border:1px solid #2a3a4d;border-radius:8px;padding:7px;font-size:10.5px;color:#dbe7f3;">
+          <div style="font-weight:700;margin-bottom:4px;">Лаборатория мозга (FlyWire v783)</div>
+          <div style="color:#9fb3c8;margin-bottom:3px;">Оптогенетика (стимуляция)</div>
+          <button class="act-btn amber" style="width:100%;margin:2px 0;" onclick="brainExperiment('stimulate','sugar')">Сахар / Хоботок (GRN - MN9)</button>
+          <button class="act-btn" style="width:100%;margin:2px 0;" onclick="brainExperiment('stimulate','escape')">Бегство / Взлёт (Giant Fiber GF)</button>
+          <button class="act-btn" style="width:100%;margin:2px 0;" onclick="brainExperiment('stimulate','walk')">Ходьба вперёд (P9 / DNp09)</button>
+          <button class="act-btn" style="width:100%;margin:2px 0;" onclick="brainExperiment('stimulate','groom')">Чистка лап (aDN)</button>
+          <button class="act-btn" style="width:100%;margin:2px 0;" onclick="brainExperiment('stimulate','dopamine')">Дофамин / Награда (PAM DAN)</button>
+          <div style="color:#9fb3c8;margin:5px 0 3px;">Блокада / Абляция (отключение)</div>
+          <label style="display:block;cursor:pointer;"><input type="checkbox" data-abl="smell" onchange="brainExperiment('ablate','smell',this.checked)"/> Обоняние (AL)</label>
+          <label style="display:block;cursor:pointer;"><input type="checkbox" data-abl="vision" onchange="brainExperiment('ablate','vision',this.checked)"/> Зрение (OL)</label>
+          <label style="display:block;cursor:pointer;"><input type="checkbox" data-abl="gng" onchange="brainExperiment('ablate','gng',this.checked)"/> Хоботок (GNG)</label>
+          <label style="display:block;cursor:pointer;"><input type="checkbox" data-abl="flight" onchange="brainExperiment('ablate','flight',this.checked)"/> Полёт (DN)</label>
+          <button class="act-btn teal" style="width:100%;margin-top:5px;" onclick="brainExperiment('reset','')">Сброс мозга</button>
+          <button class="act-btn" style="width:100%;margin-top:3px;" onclick="toggleBrainLabels()">Подписи отделов: ВКЛ</button>
+          <div id="brainExpStatus" style="margin-top:4px;color:#fcd34d;"></div>
         </div>
         <div class="brain-legend">
           <span class="leg-item"><i class="leg-dot" style="background:#38bdf8"></i>Зрительные доли</span>
@@ -1042,68 +1062,168 @@ function createArticulatedFlyMesh(sex) {
     legs.push({ hip, knee, ankle, side: sp.side, pair: sp.pair });
   }
 
-  // --- Stage 1: Upgraded Egg (pearly chorion + 2 curved dorsal respiratory appendages) ---
+  // --- Stage 1: Realistic Drosophila Egg (pearly ovoid chorion + micropyle + 2 curved dorsal respiratory filaments, flush on y=0) ---
   const eggGroup = new THREE.Group();
-  const eggMat = new THREE.MeshStandardMaterial({ color: '#f3efe4', roughness: 0.28, metalness: 0.05 });
-  const eggBody = new THREE.Mesh(new THREE.SphereGeometry(0.052, 20, 16), eggMat);
-  eggBody.scale.set(1.9, 0.82, 0.88);
+  const eggMat = new THREE.MeshPhysicalMaterial({
+    color: '#efe8d5', roughness: 0.38, metalness: 0.0, clearcoat: 0.25, clearcoatRoughness: 0.32,
+    transparent: true, opacity: 0.88
+  });
+  const eggPts = [];
+  for (let i = 0; i <= 18; i++) {
+    const u = i / 18;
+    const x = (u - 0.5) * 0.062;
+    const r = 0.013 * Math.sin(Math.pow(u, 0.85) * Math.PI) * (0.92 + 0.12 * Math.sin(u * Math.PI));
+    eggPts.push(new THREE.Vector2(Math.max(0.0006, r), x));
+  }
+  const eggGeo = new THREE.LatheGeometry(eggPts, 20);
+  eggGeo.rotateZ(-Math.PI / 2);
+  const eggBody = new THREE.Mesh(eggGeo, eggMat);
+  eggBody.scale.set(1.0, 0.86, 0.92);
+  eggBody.position.y = 0.011;
   eggGroup.add(eggBody);
   for (const s of [1, -1]) {
     const fc = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.075, 0.018, s * 0.015),
-      new THREE.Vector3(0.115, 0.042, s * 0.032),
-      new THREE.Vector3(0.145, 0.035, s * 0.045),
+      new THREE.Vector3(0.024, 0.015, s * 0.004),
+      new THREE.Vector3(0.036, 0.022, s * 0.008),
+      new THREE.Vector3(0.046, 0.020, s * 0.012),
     ]);
-    eggGroup.add(new THREE.Mesh(new THREE.TubeGeometry(fc, 6, 0.0045, 5, false), eggMat));
+    eggGroup.add(new THREE.Mesh(new THREE.TubeGeometry(fc, 8, 0.0012, 6, false), eggMat));
   }
   eggGroup.visible = false;
   root.add(eggGroup);
 
-  // --- Stage 2: Upgraded Larva (11 smooth translucent segments + internal silver tracheae + black mouth-hooks) ---
+  // --- Stage 2: Realistic Drosophila Larva (smooth tapered 14-segment translucent maggot + ventral denticle belts + internal mouth hooks + silver tracheae + amber posterior spiracles, flush on y=0) ---
   const larvaGroup = new THREE.Group();
-  const larvaMat = new THREE.MeshStandardMaterial({ color: '#f2ead8', roughness: 0.28, transparent: true, opacity: 0.86 });
+  const larvaMat = new THREE.MeshPhysicalMaterial({
+    color: '#dfd1b2', roughness: 0.44, metalness: 0.0,
+    clearcoat: 0.22, clearcoatRoughness: 0.36,
+    transparent: true, opacity: 0.68, depthWrite: false, envMapIntensity: 0.55
+  });
+  const larvaGutMat = new THREE.MeshStandardMaterial({
+    color: '#c29b58', roughness: 0.7, transparent: true, opacity: 0.52, depthWrite: false
+  });
+  const larvaDentMat = new THREE.MeshStandardMaterial({ color: '#b59d78', roughness: 0.65, transparent: true, opacity: 0.42 });
   const larvaSegs = [];
-  for (let i = 0; i < 11; i++) {
-    const frac = i / 10;
-    const rad = 0.036 * Math.sin(Math.pow(frac, 0.72) * Math.PI * 0.88 + 0.22);
-    const seg = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.012, rad), 14, 12), larvaMat);
-    seg.position.set((5 - i) * 0.030, 0, 0);
-    seg.scale.set(1.15, 0.88, 0.94);
+  const N_LSEG = 14;
+  for (let i = 0; i < N_LSEG; i++) {
+    const frac = i / (N_LSEG - 1); // 0 = pointed anterior head, 1 = blunt posterior tail
+    const taper = Math.pow(Math.sin(Math.pow(frac, 0.58) * Math.PI * 0.90 + 0.12), 0.82);
+    const rad = Math.max(0.0055, 0.021 * taper);
+    const seg = new THREE.Mesh(new THREE.SphereGeometry(rad, 16, 12), larvaMat);
+    const bx = (0.5 - frac) * 0.23;
+    const baseY = rad * 0.84;
+    seg.position.set(bx, baseY, 0);
+    seg.scale.set(1.22, 0.84, 0.92);
+    seg.userData.baseX = bx;
+    seg.userData.baseY = baseY;
+    seg.userData.baseRad = rad;
     larvaGroup.add(seg);
     larvaSegs.push(seg);
+    if (i >= 2 && i <= 11) {
+      const dent = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.84, 0.0010, 5, 14, Math.PI * 0.85), larvaDentMat);
+      dent.rotation.y = Math.PI / 2;
+      dent.rotation.x = Math.PI * 0.58;
+      dent.position.set(0, -rad * 0.18, 0);
+      seg.add(dent);
+    }
   }
-  // Tiny black mouth-hooks at anterior head (+X)
-  const hook = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.022, 6), sharedDarkChitin);
-  hook.rotation.z = -Math.PI / 2; hook.position.set(0.165, -0.004, 0);
-  larvaGroup.add(hook);
-  // Faint internal silver dorsal tracheal tubes
-  const trachMat = new THREE.MeshBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.45 });
+  // Faint internal midgut visible through translucent cream cuticle
+  const gutCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.075, 0.014, 0),
+    new THREE.Vector3(0.02, 0.016, 0.003),
+    new THREE.Vector3(-0.04, 0.015, -0.003),
+    new THREE.Vector3(-0.09, 0.014, 0),
+  ]);
+  larvaGroup.add(new THREE.Mesh(new THREE.TubeGeometry(gutCurve, 12, 0.0055, 8, false), larvaGutMat));
+  const mouthHooks = new THREE.Group();
+  const hookMat = new THREE.MeshStandardMaterial({ color: '#1b1410', roughness: 0.35, metalness: 0.1 });
+  const cephalo = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.005, 0.006), hookMat);
+  cephalo.position.set(0.102, 0.010, 0);
+  mouthHooks.add(cephalo);
   for (const s of [1, -1]) {
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.24, 5), trachMat);
-    tr.rotation.z = Math.PI / 2; tr.position.set(0.0, 0.008, s * 0.010);
+    const hk = new THREE.Mesh(new THREE.ConeGeometry(0.0024, 0.011, 6), hookMat);
+    hk.rotation.z = -Math.PI * 0.66;
+    hk.position.set(0.114, 0.008, s * 0.003);
+    mouthHooks.add(hk);
+  }
+  larvaGroup.add(mouthHooks);
+  larvaGroup.userData.mouthHooks = mouthHooks;
+  const trachMat = new THREE.MeshBasicMaterial({ color: '#eef2f6', transparent: true, opacity: 0.34, depthWrite: false });
+  const spirMat = new THREE.MeshStandardMaterial({ color: '#8f5826', roughness: 0.45 });
+  for (const s of [1, -1]) {
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0018, 0.175, 6), trachMat);
+    tr.rotation.z = Math.PI / 2; tr.position.set(-0.012, 0.017, s * 0.0052);
     larvaGroup.add(tr);
+    const spTube = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0028, 0.011, 6), spirMat);
+    spTube.rotation.z = Math.PI * 0.44;
+    spTube.position.set(-0.114, 0.013, s * 0.0045);
+    larvaGroup.add(spTube);
   }
   larvaGroup.visible = false;
   root.add(larvaGroup);
 
-  // --- Stage 3: Upgraded Pupa (amber-tan segmented puparium + anterior spiracle horns + developing red eye spots) ---
+  // --- Stage 3: Realistic Drosophila Pupa / Puparium (barrel-shaped transversely ringed amber-brown chitinous case + anterior spiracle horns + subtle internal late-stage eyes/wings, flush on y=0) ---
   const pupaGroup = new THREE.Group();
-  const pupaMat = new THREE.MeshStandardMaterial({ color: '#9c622b', roughness: 0.46, metalness: 0.08 });
-  const pupaBody = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.050, 0.21, 18), pupaMat);
-  pupaBody.rotation.z = Math.PI / 2;
-  pupaGroup.add(pupaBody);
-  const pCap1 = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), pupaMat); pCap1.position.x = 0.105; pupaGroup.add(pCap1);
-  const pCap2 = new THREE.Mesh(new THREE.SphereGeometry(0.049, 14, 12), pupaMat); pCap2.position.x = -0.105; pupaGroup.add(pCap2);
-  for (const s of [1, -1]) {
-    // Anterior spiracle breathing horns
-    const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.007, 0.035, 6), sharedDarkChitin);
-    horn.position.set(0.145, 0.022, s * 0.024); horn.rotation.z = -0.6;
-    pupaGroup.add(horn);
-    // Faint dark-red developing compound eye spots visible inside puparium
-    const spot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), new THREE.MeshStandardMaterial({ color: '#7a1018', transparent: true, opacity: 0.65 }));
-    spot.position.set(0.08, 0.018, s * 0.036);
-    pupaGroup.add(spot);
+  const pupaMat = new THREE.MeshPhysicalMaterial({
+    color: '#a86a2c', roughness: 0.42, metalness: 0.05,
+    clearcoat: 0.28, clearcoatRoughness: 0.35,
+    transparent: true, opacity: 0.92
+  });
+  const pupaPts = [];
+  for (let i = 0; i <= 36; i++) {
+    const u = i / 36; // 0 = posterior, 1 = anterior
+    const x = (u - 0.5) * 0.255;
+    const env = Math.pow(Math.sin(u * Math.PI), 0.52);
+    // 11 subtle transverse puparial segmental ridges
+    const ridge = 1.0 + 0.032 * Math.sin(u * Math.PI * 22.0) * env;
+    const r = Math.max(0.002, 0.048 * env * ridge);
+    pupaPts.push(new THREE.Vector2(r, x));
   }
+  const pupaGeo = new THREE.LatheGeometry(pupaPts, 24);
+  pupaGeo.rotateZ(-Math.PI / 2);
+  const pupaBody = new THREE.Mesh(pupaGeo, pupaMat);
+  pupaBody.scale.set(1.0, 0.84, 0.92);
+  pupaBody.position.y = 0.041;
+  pupaGroup.add(pupaBody);
+  const pupaRingMat = new THREE.MeshStandardMaterial({ color: '#6b3e16', roughness: 0.55, transparent: true, opacity: 0.42 });
+  for (let k = 1; k <= 9; k++) {
+    const u = k / 10;
+    const rx = (u - 0.5) * 0.235;
+    const rr = 0.0475 * Math.pow(Math.sin(u * Math.PI), 0.52);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.0014, 5, 20), pupaRingMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.scale.set(0.92, 0.84, 1.0);
+    ring.position.set(rx, 0.041, 0);
+    pupaGroup.add(ring);
+  }
+  const pupaDarkMat = new THREE.MeshStandardMaterial({ color: '#4d2b0e', roughness: 0.5 });
+  const pupaEyeMat = new THREE.MeshStandardMaterial({ color: '#6e1418', roughness: 0.4, transparent: true, opacity: 0.0 });
+  const pupaWingMat = new THREE.MeshStandardMaterial({ color: '#2b241d', roughness: 0.5, transparent: true, opacity: 0.0 });
+  for (const s of [1, -1]) {
+    // Anterior spiracular horns (characteristic paired horns of Drosophila puparium)
+    const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0050, 0.026, 6), pupaDarkMat);
+    horn.position.set(0.126, 0.056, s * 0.017);
+    horn.rotation.z = -0.55;
+    horn.rotation.x = s * 0.28;
+    pupaGroup.add(horn);
+    // Posterior spiracles
+    const psp = new THREE.Mesh(new THREE.CylinderGeometry(0.0020, 0.0036, 0.014, 6), pupaDarkMat);
+    psp.position.set(-0.128, 0.044, s * 0.009);
+    psp.rotation.z = 1.25;
+    pupaGroup.add(psp);
+    // Subtle internal developing compound eye & wing pad (fade in only during late pupal stage inside cuticle)
+    const eyeIn = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8), pupaEyeMat);
+    eyeIn.scale.set(0.9, 1.1, 0.55);
+    eyeIn.position.set(0.068, 0.048, s * 0.024);
+    pupaGroup.add(eyeIn);
+    const wingIn = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), pupaWingMat);
+    wingIn.scale.set(1.6, 0.45, 0.30);
+    wingIn.position.set(-0.005, 0.036, s * 0.028);
+    pupaGroup.add(wingIn);
+  }
+  pupaGroup.userData.pupaMat = pupaMat;
+  pupaGroup.userData.eyeMat = pupaEyeMat;
+  pupaGroup.userData.wingMat = pupaWingMat;
   pupaGroup.visible = false;
   root.add(pupaGroup);
 
@@ -1655,14 +1775,14 @@ function applyPhotorealNmfMaterials() {
     clearcoat: 1.0, clearcoatRoughness: 0.06, reflectivity: 0.6,
     side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6,
   });
-  // Thin-film iridescence approximation (r128 has no iridescence): view-angle dependent spectral tint
+  // Subtle clear chitinous wing sheen (no garish rainbow floor artifacts)
   wing.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
       'float prNdv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n' +
       'float prFilm = 1.0 - prNdv;\n' +
-      'vec3 prIri = 0.5 + 0.5 * cos(6.28318 * (prFilm * 1.35 + vUv.x * 0.55 + vUv.y * 0.35 + vec3(0.0, 0.33, 0.67)));\n' +
-      'gl_FragColor.rgb = mix(gl_FragColor.rgb, prIri, 0.16 + 0.34 * prFilm);\n' +
+      'vec3 prSheen = vec3(0.92, 0.94, 0.97);\n' +
+      'gl_FragColor.rgb = mix(gl_FragColor.rgb, prSheen, 0.03 + 0.07 * prFilm);\n' +
       '#include <dithering_fragment>'
     );
   };
@@ -1802,6 +1922,7 @@ function sampleSurface(geo, filter, count, seed, minDist) {
 function addPhotorealBristles(m, parts) {
   const { geos } = nmfBundle;
   const bodyMats = [];
+  const headBristleMats = [];
   const nTop = (nx, ny, nz) => ny > 0.35;
   const back = new THREE.Vector3();
 
@@ -1852,25 +1973,34 @@ function addPhotorealBristles(m, parts) {
       for (const s of [-1, 1]) {
         const idx = nearestVertex(g, x, 0.40, s * z, (nx, ny, nz) => ny > 0.2);
         back.set(dx, dy * 0.55, s * 0.25);
-        pushBristle(bodyMats, g, idx, back, len * 0.7, 0.007, 0.008);
+        pushBristle(headBristleMats, g, idx, back, len * 0.7, 0.007, 0.008);
       }
     }
     // vibrissae near the front lower face
     for (const s of [-1, 1]) {
       const idx = nearestVertex(g, 1.02, -0.12, s * 0.12, null);
       back.set(0.7, -0.6, s * 0.3);
-      pushBristle(bodyMats, g, idx, back, 0.22, 0.008, 0.006);
+      pushBristle(headBristleMats, g, idx, back, 0.22, 0.008, 0.006);
     }
     // fine head hairs
     const hh = sampleSurface(g, (x, y, z, nx, ny, nz) => ny > 0.3 && x < 0.95 && Math.abs(z) < 0.3, 40, 29, 0.04);
     for (const idx of hh) {
       back.set(-0.7, 0.4, 0);
-      pushBristle(bodyMats, g, idx, back, 0.06, 0.005, 0.003);
+      pushBristle(headBristleMats, g, idx, back, 0.06, 0.005, 0.003);
     }
   }
 
   const bodyIm = buildInstancedBristles(bodyMats);
   if (bodyIm) m.adultBody.add(bodyIm);
+  // GB196_FRONTEND: head bristles are children of the head mesh, so they rotate rigidly with the head
+  const headIm = buildInstancedBristles(headBristleMats);
+  if (headIm && m.nmfHeadMesh) m.nmfHeadMesh.add(headIm);
+  else if (headIm) m.adultBody.add(headIm);
+  m.headBristles = headIm;
+  if (headIm && m.headGroup && headIm.parent !== m.nmfHeadMesh && headIm.parent !== m.headGroup) {
+    if (headIm.parent) headIm.parent.remove(headIm);
+    m.headGroup.add(headIm);
+  }
 
   // Abdomen: rows of backward-angled setae along tergites
   const abdMats = [];
@@ -1982,7 +2112,10 @@ function upgradeMeshToNMF(m) {
 
     addPart('thorax', nmfThoraxMat);
     const nmfHeadMesh = addPart('head', nmfHeadMat);
+    if (nmfEyeMat) { nmfEyeMat.transparent = false; nmfEyeMat.depthWrite = true; nmfEyeMat.side = THREE.DoubleSide; }
     const nmfEyesMesh = addPart('eyes', nmfEyeMat);
+    if (nmfHeadMesh) nmfHeadMesh.frustumCulled = false;
+    if (nmfEyesMesh) { nmfEyesMesh.frustumCulled = false; nmfEyesMesh.rotation.set(0, 0, 0); }
     const nmfProb = addPart('proboscis', nmfProboscisMat);
     addPart('halteres', nmfHaltereMat);
 
@@ -2045,6 +2178,7 @@ function upgradeMeshToNMF(m) {
       legs.push({ hip, knee, side: lo.side, pair: lo.pair, baseZ: lo.baseZ, k: lo.k, i: legs.length });
     }
 
+    m.procBody = m.adultBody;
     m.root.remove(m.adultBody);
     m.root.add(nmfBody);
     m.adultBody = nmfBody;
@@ -2052,8 +2186,35 @@ function upgradeMeshToNMF(m) {
     m.wingL = wingL;
     m.wingR = wingR;
     if (nmfProb) m.proboscis = nmfProb;
-    m.nmfHead = nmfHeadMesh;
+    m.nmfHeadMesh = nmfHeadMesh;
     m.nmfEyes = nmfEyesMesh;
+    // Neck joint pivot (cervical connective) in model mm
+    const neckPivot = new THREE.Vector3(0.475, 0.045, 0.0);
+    const headGroup = new THREE.Group();
+    headGroup.position.copy(neckPivot);
+    nmfBody.add(headGroup);
+    for (const part of [nmfHeadMesh, nmfEyesMesh, nmfProb]) {
+      if (!part) continue;
+      if (part.parent) part.parent.remove(part);
+      part.position.sub(neckPivot);
+      headGroup.add(part);
+    }
+    m.headGroup = headGroup;
+    m.nmfHead = headGroup;
+    if (nmfProb) {
+      // Fleshy bilobed labellum at the distal tip of the micro-CT haustellum
+      const labMat = new THREE.MeshPhysicalMaterial({ color: '#d59a78', roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.25, emissive: '#4a2214', emissiveIntensity: 0.25 });
+      const lab = new THREE.Group();
+      for (const sd of [-1, 1]) {
+        const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), labMat);
+        lobe.scale.set(1.35, 0.62, 0.95);
+        lobe.position.set(0.80, -0.535, sd * 0.062);
+        lab.add(lobe);
+      }
+      nmfProb.add(lab);
+      m.labellum = lab;
+      nmfProb.userData.baseScaleY = 1;
+    }
     m.feedPhase = 0;
     m.legs = legs;
     m.isNMF = true;
@@ -2109,75 +2270,109 @@ const FLIGHT_TUCK = {
   lh: [0.699, -0.361, -0.210, -1.110],
 };
 function applyFlightLegTuck(m, sp, dt, isFlying) {
-  // Trigger flight leg tuck immediately whenever airborne or beating wings (including low flight near floor)
-  const airborne = isFlying || sp.wing_hz > 50 || sp.z > 0.008 || sp.behavior === 'falling';
-  if (m.flightTuck === undefined) m.flightTuck = airborne ? 1 : 0;
-  const tgt = airborne ? 1 : 0;
-  m.flightTuck += (tgt - m.flightTuck) * Math.min(1, dt * 14.0);
-  if (!airborne && m.flightTuck < 0.005) { m.flightTuck = 0; return; }
+  // Drosophila tuck legs only in cruising / ascending flight. During descent and landing approach
+  // (landing extension reflex, van Breugel and Dickinson 2012) all 6 legs extend outward and downward
+  // BEFORE touchdown, then plant in the normal low stance on contact.
+  const airborne = !!isFlying;
+  if (m.prevAltZ === undefined) m.prevAltZ = sp.z;
+  const dz = (sp.z - m.prevAltZ) / Math.max(1e-3, dt);
+  m.prevAltZ = sp.z;
+  const descending = (sp.vz !== undefined ? sp.vz : dz) < -0.012 || dz < -0.05;
+  const heightScene = Math.max(0, sp.z * 2.0);
+  const nearGround = sp.z < 0.075 || heightScene < 0.15;
+  let tuckTarget = 0;
+  if (airborne) tuckTarget = (descending || nearGround || sp.behavior === 'falling') ? 0.0 : 1.0;
+  if (m.flightTuck === undefined) m.flightTuck = tuckTarget;
+  const rate = tuckTarget > m.flightTuck ? 9.0 : 7.0;
+  m.flightTuck += (tuckTarget - m.flightTuck) * Math.min(1, dt * rate);
+  if (!airborne && m.flightTuck < 0.01) { m.flightTuck = 0; if (!m.landExtendActive) return; }
   const b = m.flightTuck;
+  m.landExtendActive = airborne && tuckTarget === 0;
   for (const lg of m.legs) {
     if (!lg.k) continue;
-    const tk = FLIGHT_TUCK[lg.k.replace(/^r/, 'l')];
-    if (!tk) continue;
+    const key = lg.k.replace(/^r/, 'l');
     const mirror = lg.side > 0 ? 1 : -1;
-    lg.hip.rotation.x += (mirror * tk[0] - lg.hip.rotation.x) * b;
-    lg.knee.rotation.z += (tk[1] - lg.knee.rotation.z) * b;
-    lg.knee.rotation.x += (mirror * tk[2] - lg.knee.rotation.x) * b;
-    lg.hip.rotation.z += (tk[3] - lg.hip.rotation.z) * b;
+    // extended landing stance = standing NeuroMechFly stance, slightly more spread and reaching down
+    let ex = [mirror * (lg.pair === 0 ? 0.34 : (lg.pair === 1 ? 0.42 : 0.38)), -0.12, mirror * (lg.pair === 0 ? -0.18 : -0.2), lg.baseZ !== undefined ? lg.baseZ : 0.3];
+    if (typeof GAIT_TABLE !== 'undefined' && GAIT_TABLE[key + '_stance']) {
+      const q0 = gaitLookup(GAIT_TABLE[key + '_stance'], 0.0);
+      ex = [mirror * q0[0], -0.12, mirror * q0[1], q0[2]];
+    }
+    const tk = FLIGHT_TUCK[key];
+    if (!tk) continue;
+    const tucked = [mirror * tk[0], tk[1], mirror * tk[2], tk[3]];
+    // landing reach: forelegs stretch forward/down, hindlegs stretch back/down
+    const reach = m.landExtendActive ? 1 : 0;
+    const ext = ex.slice();
+    if (reach) {
+      ext[3] = ex[3] + (lg.pair === 0 ? 0.22 : (lg.pair === 2 ? -0.18 : 0.0));
+      ext[1] = -0.04;
+    }
+    const w = airborne ? 1.0 : b;
+    const pose = [0, 1, 2, 3].map(i => ext[i] + (tucked[i] - ext[i]) * b);
+    if (!airborne && b < 0.01) continue;
+    lg.hip.rotation.x += (pose[0] - lg.hip.rotation.x) * w;
+    lg.knee.rotation.z += (pose[1] - lg.knee.rotation.z) * w;
+    lg.knee.rotation.x += (pose[2] - lg.knee.rotation.x) * w;
+    lg.hip.rotation.z += (pose[3] - lg.hip.rotation.z) * w;
   }
 }
 
 function applyDrosophilaGait(m, sp, dt, isFlying) {
   if (!m.isNMF || !m.legs || !m.legs.length) return;
-  // Actual rendered ground displacement of this fly since the previous frame (scene units)
   const px = m.root.position.x, pz = m.root.position.z;
-  let ds = 0, dyaw = 0;
+  let ds = 0, signedDyaw = 0, dyaw = 0;
   if (m.gaitPrevX !== undefined) {
     ds = Math.hypot(px - m.gaitPrevX, pz - m.gaitPrevZ);
-    dyaw = Math.abs(((m.smoothYaw - m.gaitPrevYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    signedDyaw = ((m.smoothYaw - m.gaitPrevYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    dyaw = Math.abs(signedDyaw);
   }
   m.gaitPrevX = px; m.gaitPrevZ = pz; m.gaitPrevYaw = m.smoothYaw;
-  if (ds > 0.25) ds = 0; // teleport / respawn, not walking
+  if (ds > 0.25) ds = 0;
   const grounded = sp.alive && !isFlying && sp.behavior !== 'falling';
-  const stopped = !grounded || sp.behavior === 'resting' || sp.behavior === 'grooming' || sp.behavior === 'feeding' || sp.behavior === 'drinking' || (ds < 0.00035 && dyaw < 0.004);
+  const stationaryBeh = (sp.behavior === 'resting' || sp.behavior === 'grooming' || sp.behavior === 'feeding' || sp.behavior === 'drinking' || sp.behavior === 'mating');
+  const stopped = !grounded || stationaryBeh || (ds < 0.00025 && dyaw < 0.0012);
   const scale = m.adultBody.scale.x || 0.098;
-  // One full stride cycle moves the body by 4*A (stance = half cycle, foot travels 2*A backward)
   const stride = 4.0 * GAIT_AMP_MODEL * scale;
   if (m.gaitPhase === undefined) { m.gaitPhase = Math.random(); m.gaitAct = 0; }
   if (!stopped) {
-    // pivot turns (saccades) step in place: yaw change * stance radius also drives the tripod
-    m.gaitPhase = (m.gaitPhase + (ds + dyaw * 0.16) / stride) % 1.0;
+    // Drive tripod phase from BOTH linear travel and angular turning (outer/inner leg stepping)
+    m.gaitPhase = (m.gaitPhase + (ds + dyaw * 0.24) / stride) % 1.0;
   }
   const target = stopped ? 0.0 : 1.0;
-  m.gaitAct += (target - m.gaitAct) * Math.min(1, dt * (stopped ? 14.0 : 10.0));
+  m.gaitAct += (target - m.gaitAct) * Math.min(1, dt * (stopped ? 14.0 : 12.0));
   if (stopped && m.gaitAct < 0.01) m.gaitAct = 0;
   const A = GAIT_AMP_MODEL * m.gaitAct;
+  const yawRate = dt > 1e-4 ? signedDyaw / dt : 0;
+  const turnBias = Math.max(-1.0, Math.min(1.0, yawRate * 0.35));
+  const pivotRatio = dyaw > 0.001 ? Math.min(1.0, (dyaw * 0.22) / (ds + dyaw * 0.22 + 1e-5)) : 0.0;
   for (const lg of m.legs) {
     const key = lg.k;
     if (!key || !GAIT_TABLE[key.replace(/^r/, 'l') + '_stance']) continue;
     const lk = key.replace(/^r/, 'l');
-    // Tripod A = L1, R2, L3 ; Tripod B = R1, L2, R3 (half a cycle apart)
     const tripodA = ((lg.pair % 2 === 0) === (lg.side > 0));
     const u = (m.gaitPhase + (tripodA ? 0.0 : 0.5)) % 1.0;
+    // Asymmetric turning kinematics: outer legs take longer forward strides, inner legs pivot/back-step
+    const isInner = (lg.side * turnBias) > 0;
+    const legGain = isInner ? (1.0 - (0.75 + 0.85 * pivotRatio) * Math.abs(turnBias)) : (1.0 + 0.32 * Math.abs(turnBias));
+    const legA = A * Math.max(-0.85, Math.min(1.32, legGain));
     let dx, lift;
-    if (u < 0.5) {            // stance: planted, linear backward sweep
-      dx = A * (1.0 - 4.0 * u);
+    if (u < 0.5) {
+      dx = legA * (1.0 - 4.0 * u);
       lift = 0.0;
-    } else {                  // swing: lift clearly, swing forward, plant
+    } else {
       const w = (u - 0.5) / 0.5;
-      dx = A * (-1.0 + 2.0 * (w * w * (3.0 - 2.0 * w)));
+      dx = legA * (-1.0 + 2.0 * (w * w * (3.0 - 2.0 * w)));
       lift = Math.sin(Math.PI * w);
     }
     const st = gaitLookup(GAIT_TABLE[lk + '_stance'], dx);
     const sw = lift > 0 ? gaitLookup(GAIT_TABLE[lk + '_swing'], dx) : st;
-    const mirror = lg.side > 0 ? 1 : -1; // left legs are on -Z: positive rx splays outward
+    const mirror = lg.side > 0 ? 1 : -1;
     lg.hip.rotation.x = mirror * (st[0] + (sw[0] - st[0]) * lift);
     lg.knee.rotation.x = mirror * (st[1] + (sw[1] - st[1]) * lift);
     lg.hip.rotation.z = st[2] + (sw[2] - st[2]) * lift;
     lg.knee.rotation.z = -0.12;
   }
-  // subtle body pitch/roll micro-bob synced to tripod transitions
   if (m.gaitAct > 0.01) {
     const ph = m.gaitPhase * Math.PI * 4.0;
     m.root.rotateZ(Math.sin(ph) * 0.022 * m.gaitAct);
@@ -2315,6 +2510,7 @@ perchGroup.position.set((defaultPerch.x - 0.5) * 2.0, 0, (defaultPerch.y - 0.5) 
 const prShadowTex = makeContactShadowTexture();
 const prShadowGeo = new THREE.PlaneGeometry(1, 1);
 const perchCX = (defaultPerch.x - 0.5) * 2.0, perchCZ = (defaultPerch.y - 0.5) * 2.0;
+perchGroup.visible = false;
 roomGroup.add(perchGroup);
 
 // Glass Petri Food Dish with glistening golden-amber fruit-agar/nectar meniscus
@@ -2435,14 +2631,9 @@ roomGroup.add(waterDishGroup);
 // Flight trajectory trail line removed for clean naturalistic chamber view
 
 const flyMeshes = {};
-const MAX_SWARM_LINKS = 32;
-const swarmLinkPos = new Float32Array(MAX_SWARM_LINKS * 2 * 3);
-const swarmLinkGeo = new THREE.BufferGeometry();
-swarmLinkGeo.setAttribute('position', new THREE.BufferAttribute(swarmLinkPos, 3));
-swarmLinkGeo.setDrawRange(0, 0);
-const swarmLinkMat = new THREE.LineBasicMaterial({ color: '#3fb998', transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending });
-const swarmLinkLines = new THREE.LineSegments(swarmLinkGeo, swarmLinkMat);
-flyScene.add(swarmLinkLines);
+window._flyDebug = { get flyMeshes() { return flyMeshes; }, get flyScene() { return flyScene; }, get flyCamera() { return flyCamera; }, get flyOrbit() { return flyOrbit; }, get dishGroup() { return dishGroup; }, get waterDishGroup() { return waterDishGroup; }, get trialObjs() { return trialObjs; }, get lastState() { return lastState; }, setViewMode: (m) => { if (typeof setViewMode === 'function') setViewMode(m); } };
+// Inter-fly swarm connecting lines removed for clean naturalistic chamber view
+const swarmLinkLines = { visible: false };
 
 // Microscopic Drosophila excretion (frass) droplets pool (max 12, auto-cleaned with fade-out)
 const frassGeo = new THREE.SphereGeometry(1.0, 10, 8);
@@ -2536,7 +2727,7 @@ function bindOrbit(el, orb, onZoom) {
 }
 bindOrbit(flyPane, flyOrbit, f => {
   if (viewMode === 'room') flyOrbit.distRoom = Math.max(0.8, Math.min(4.2, flyOrbit.distRoom * f));
-  else flyOrbit.distMacro = Math.max(0.28, Math.min(1.6, flyOrbit.distMacro * f));
+  else flyOrbit.distMacro = Math.max(0.16, Math.min(1.6, flyOrbit.distMacro * f));
 });
 bindOrbit(brainPane, brainOrbit, f => { brainOrbit.dist = Math.max(1.3, Math.min(5.2, brainOrbit.dist * f)); });
 
@@ -2601,12 +2792,12 @@ function sampleMotion(id, fallback) {
   if (a === b || b.t <= a.t) return pb;
   const span = (b.t - a.t) / 1000;
   const u = Math.max(0, Math.min(1, (rt - a.t) / (b.t - a.t)));
-  // velocities are sim units/s; clamp span to avoid overshoot after stalls
-  const sp2 = Math.min(span, 0.35);
+  // Linear blend only. Hermite tangents follow velocity, and wall contact flips
+  // velocity every tick, which made the rendered fly and camera shake.
   return {
-    x: hermite(pa.x, pa.vx, pb.x, pb.vx, u, sp2),
-    y: hermite(pa.y, pa.vy, pb.y, pb.vy, u, sp2),
-    z: hermite(pa.z, pa.vz, pb.z, pb.vz, u, sp2),
+    x: pa.x + (pb.x - pa.x) * u,
+    y: pa.y + (pb.y - pa.y) * u,
+    z: pa.z + (pb.z - pa.z) * u,
     yaw: angLerp(pa.yaw, pb.yaw, u), pitch: angLerp(pa.pitch, pb.pitch, u), roll: angLerp(pa.roll, pb.roll, u),
   };
 }
@@ -2616,6 +2807,10 @@ async function pollState() {
     const r = await fetch('/api/flymind/state');
     if (!r.ok) return;
     const s = await r.json();
+    if (s && s.ui_version) {
+      if (!window._flyUiVer) window._flyUiVer = s.ui_version;
+      else if (window._flyUiVer !== s.ui_version) { window.location.reload(); return; }
+    }
     lastState = s;
     pushMotionSnapshot(s);
     if (typeof s.paused === 'boolean' && s.paused !== serverPaused) { serverPaused = s.paused; refreshPauseUi(); syncRenderLoop(); }
@@ -2636,7 +2831,7 @@ async function pollState() {
 
     const f = s.fly, b = s.brain, c = f.cells, o = f.organs, h = f.hormones;
     const sexSym = f.sex === 'male' ? '♂' : '♀';
-    const stgRu = f.alive ? (STAGE_RU[f.life_stage] || f.life_stage) : 'Погибла';
+    const stgRu = f.alive ? (f.dev_stage_ru || STAGE_RU[f.life_stage] || f.life_stage) : 'Погибла';
 
     document.getElementById('topNeurons').textContent = (f.neuron_badge || b.n_total_neurons.toLocaleString('ru-RU')) + ' нейронов';
     document.getElementById('topAge').textContent = stgRu + ' | ' + f.age_days.toFixed(1) + ' дн';
@@ -2719,7 +2914,7 @@ async function pollState() {
     document.getElementById('specListBox').innerHTML = s.specimens.map(sp => {
       const sym = sp.sex === 'male' ? '♂ Самец' : '♀ Самка';
       const cls = 'spec-card' + (sp.id === s.active_id ? ' active' : '') + (!sp.alive ? ' dead' : '');
-      const stgLbl = sp.alive ? (STAGE_RU[sp.life_stage] || sp.life_stage) : 'Погибла';
+      const stgLbl = sp.alive ? (sp.dev_stage_ru || STAGE_RU[sp.life_stage] || sp.life_stage) : 'Погибла';
       const subs = sp.substances.map(x => x.label + ' ' + x.concentration.toFixed(1) + 'x').join(', ') || 'чисто';
       const par = sp.parents && sp.parents.length ? (' | Род: ' + sp.parents.join(' + ')) : '';
       const nNeu = (sp.n_neurons || (sp.mode === 'sentient' ? 1003639 : 138639)).toLocaleString('ru-RU');
@@ -3048,17 +3243,23 @@ function animate() {
       const stg0 = sp.life_stage || 'adult';
       let yOff = m.footOffset;
       if (!sp.alive) yOff = 0.032;
-      else if (stg0 === 'egg') yOff = 0.0;
-      else if (stg0 === 'larva') yOff = 0.022;
-      else if (stg0 === 'pupa') yOff = 0.022;
+      else if (stg0 === 'egg' || stg0 === 'larva' || stg0 === 'pupa') yOff = 0.0;
 
       const ms = sampleMotion(sp.id, sp) || sp;
       const tx = (ms.x - 0.5) * 2.0, ty = Math.max(0.0, ms.z * 2.0) + yOff, tz = (ms.y - 0.5) * 2.0;
       _tmpPrev.copy(m.smoothPos);
       _tmpTarget.set(tx, ty, tz);
+      // Stationary deadzone before integration: resting, grooming, feeding and slow walking
+      // flies ignore tiny target noise so they never tremble.
+      var stillBeh = sp.behavior === 'resting' || sp.behavior === 'grooming' || sp.behavior === 'feeding' || sp.behavior === 'drinking' || sp.behavior === 'mating';
+      var slowWalk = sp.behavior === 'walking' && Math.hypot(sp.vx || 0, sp.vy || 0) < 0.02;
+      if ((stillBeh || slowWalk) && m.smoothPos.distanceTo(_tmpTarget) < 0.006) {
+        _tmpTarget.copy(m.smoothPos);
+        if (m.springVel) m.springVel.set(0, 0, 0);
+      }
       // Critically damped follow of the Hermite spline sample (frame-rate independent, no snapping)
       if (!m.springVel) m.springVel = new THREE.Vector3();
-      const omega = 16.0;
+      const omega = (stillBeh || slowWalk) ? 7.0 : 11.0;
       const ex = Math.exp(-omega * dt);
       for (const ax of ['x', 'y', 'z']) {
         const dxs = m.smoothPos[ax] - _tmpTarget[ax];
@@ -3067,22 +3268,43 @@ function animate() {
         m.smoothPos[ax] = _tmpTarget[ax] + (dxs + tmp) * ex;
       }
       if (m.smoothPos.distanceTo(_tmpTarget) > 0.9) { m.smoothPos.copy(_tmpTarget); m.springVel.set(0, 0, 0); }
+      // Hold still flies exactly when the remaining error is below the deadzone
+      if ((stillBeh || slowWalk) && m.smoothPos.distanceTo(_tmpTarget) < 0.006) { m.springVel.set(0, 0, 0); }
       // Grounded adults sit exactly on their support: no vertical smoothing tail after landing
       const groundedTarget = sp.alive && stg0 === 'adult' && ms.z <= 0.2 && !(sp.behavior === 'flying' || sp.behavior === 'foraging' || sp.behavior === 'hovering_near_user' || sp.behavior === 'courting' || sp.behavior === 'falling') && sp.wing_hz < 100;
       if (groundedTarget && Math.abs(m.smoothPos.y - _tmpTarget.y) < 0.35) { m.smoothPos.y = _tmpTarget.y; m.springVel.y = 0; }
       const moveSpeed = m.smoothPos.distanceTo(_tmpPrev) / dt;
 
-      // Shortest-angle smooth yaw interpolation (ZERO 360-degree wrap snapping!)
+      // Shortest-angle smooth yaw interpolation: LOCK heading while stationary (zero turntable pivoting!)
       const targetYaw = -(ms.yaw !== undefined ? ms.yaw : sp.yaw);
       let dYaw = ((targetYaw - m.smoothYaw + Math.PI * 3.0) % (Math.PI * 2.0)) - Math.PI;
-      m.smoothYaw += dYaw * alphaYaw;
+      if (stillBeh && sp.wing_hz < 50) {
+        dYaw = 0;
+      } else {
+        if (slowWalk && Math.abs(dYaw) < 0.015) dYaw = 0;
+        const stepYaw = dYaw * (slowWalk ? (1.0 - Math.exp(-5.0 * dt)) : alphaYaw);
+        const maxYawStep = (sp.wing_hz < 50 ? 3.2 : 6.0) * dt;
+        m.smoothYaw += Math.max(-maxYawStep, Math.min(maxYawStep, stepYaw));
+      }
 
-      const isFlying = sp.alive && stg0 === 'adult' && (sp.behavior === 'flying' || sp.behavior === 'foraging' || sp.behavior === 'hovering_near_user' || sp.behavior === 'courting');
+      // Lulzx/fly-brain flight.js rule: airborne state is decided by height and flight phase,
+      // never by the behaviour label alone. A fly in the air always beats its wings.
+      const airBeh = (sp.behavior === 'flying' || sp.behavior === 'takeoff' || sp.behavior === 'landing' || sp.behavior === 'falling');
+      const supportZ = (Math.hypot(m.root.position.x - perchCX, m.root.position.z - perchCZ) <= pR + 0.01) ? 0.16 : 0.0;
+      const onDishTop = (lastState.food && Math.hypot(sp.x - lastState.food.x, sp.y - lastState.food.y) < 0.075 && Math.abs(sp.z - 0.015) < 0.012) || (lastState.water && Math.hypot(sp.x - lastState.water.x, sp.y - lastState.water.y) < 0.07 && Math.abs(sp.z - 0.015) < 0.012);
+      const nearSupport = (sp.z - supportZ) <= 0.015 || onDishTop;
+      const groundedBeh = ['walking', 'resting', 'feeding', 'drinking', 'grooming', 'foraging', 'mating', 'courting'].includes(sp.behavior);
+      const isFlying = sp.alive && stg0 === 'adult' && ((sp.z > 0.015 && !nearSupport && !(groundedBeh && sp.wing_hz < 60)) || (airBeh && sp.z > 0.015) || (airBeh && !nearSupport && sp.behavior !== 'landing'));
       const bankRoll = isFlying ? Math.max(-0.32, Math.min(0.32, -dYaw * 0.45 + (sp.roll || 0))) : (sp.roll || 0);
       const pitchSrc = (ms.pitch !== undefined ? ms.pitch : sp.pitch) || 0;
       const bankPitch = isFlying ? Math.max(-0.28, Math.min(0.28, pitchSrc)) : pitchSrc;
-      m.smoothRoll += (bankRoll - m.smoothRoll) * alphaAtt;
-      m.smoothPitch += (bankPitch - m.smoothPitch) * alphaAtt;
+      let dRoll = bankRoll - m.smoothRoll;
+      let dPitch = bankPitch - m.smoothPitch;
+      if ((stillBeh || slowWalk) && Math.abs(dRoll) < 0.015) dRoll = 0;
+      if ((stillBeh || slowWalk) && Math.abs(dPitch) < 0.015) dPitch = 0;
+      const attA = (stillBeh || slowWalk) ? (1.0 - Math.exp(-4.5 * dt)) : alphaAtt;
+      m.smoothRoll += dRoll * attA;
+      m.smoothPitch += dPitch * attA;
 
       m.root.position.copy(m.smoothPos);
       if (!isFlying && sp.alive && stg0 === 'adult' && sp.behavior !== 'grooming' && moveSpeed > 0.012) {
@@ -3104,10 +3326,45 @@ function animate() {
       m.pupaGroup.visible = (stg === 'pupa');
 
       if (stg === 'larva') {
-        const gScale = 0.65 + Math.min(1.0, Math.max(0, (sp.age_days - 1.0) / 4.0)) * 0.95;
+        const devFrac = Math.min(1.0, Math.max(0, (sp.age_days - 1.0) / 4.0));
+        const gScale = 0.34 + devFrac * 0.72; // L1 ~0.08 -> L2 ~0.16 -> L3 ~0.24 world units (adult ~0.26)
         m.larvaGroup.scale.set(gScale, gScale, gScale);
-        for (let si = 0; si < m.larvaSegs.length; si++) {
-          m.larvaSegs[si].position.y = Math.sin(t * 7.5 - si * 0.8) * 0.008;
+        const crawling = (sp.behavior === 'crawling' || moveSpeed > 0.006);
+        const feedingL = (sp.behavior === 'larva_feeding');
+        const wFreq = crawling ? 5.2 : 1.5;
+        const wAmp = crawling ? 1.0 : 0.22;
+        const nSeg = m.larvaSegs.length;
+        for (let si = 0; si < nSeg; si++) {
+          const seg = m.larvaSegs[si];
+          const ph = t * wFreq - (nSeg - 1 - si) * 0.52;
+          const wave = Math.sin(ph);
+          const bx = seg.userData.baseX !== undefined ? seg.userData.baseX : (0.5 - si / (nSeg - 1)) * 0.30;
+          const by = seg.userData.baseY !== undefined ? seg.userData.baseY : 0.022;
+          const sr = 1.0 + wave * 0.14 * wAmp;
+          seg.position.x = bx + wave * 0.009 * wAmp;
+          // Keep ventral surface pressed flush on the floor during peristalsis
+          seg.position.y = by * sr;
+          seg.position.z = si < 4 ? Math.sin(t * 2.5 + (sp.id === 'fly_1' ? 0 : 1.7)) * (4 - si) * 0.0038 * (crawling ? 1.0 : 0.35) : 0;
+          const sx = 1.22 - wave * 0.16 * wAmp;
+          seg.scale.set(sx, 0.82 * sr, 0.94 * sr);
+        }
+        if (m.larvaGroup.userData && m.larvaGroup.userData.mouthHooks) {
+          const mh = m.larvaGroup.userData.mouthHooks;
+          const stroke = feedingL ? (Math.sin(t * 14.0) * 0.010) : (Math.sin(t * wFreq) * 0.003);
+          mh.position.x = stroke;
+          mh.rotation.z = feedingL ? (-0.16 + Math.sin(t * 14.0) * 0.16) : 0;
+        }
+      } else if (stg === 'pupa' && m.pupaGroup.userData) {
+        // Real Drosophila puparium darkens from pale golden-tan (early) to warm amber-brown (late) with faint internal eyes/wings
+        const pFrac = Math.min(1.0, Math.max(0, (sp.age_days - 5.0) / 4.0));
+        if (m.pupaGroup.userData.pupaMat) {
+          m.pupaGroup.userData.pupaMat.color.setRGB(0.76 - 0.24 * pFrac, 0.56 - 0.24 * pFrac, 0.28 - 0.15 * pFrac);
+        }
+        if (m.pupaGroup.userData.eyeMat) {
+          m.pupaGroup.userData.eyeMat.opacity = pFrac > 0.45 ? (pFrac - 0.45) * 0.65 : 0.0;
+        }
+        if (m.pupaGroup.userData.wingMat) {
+          m.pupaGroup.userData.wingMat.opacity = pFrac > 0.60 ? (pFrac - 0.60) * 0.55 : 0.0;
         }
       }
 
@@ -3138,7 +3395,8 @@ function animate() {
         m.wingR.rotation.set(-0.06, -foldY, -0.05);
         m.aura.material.opacity = 0; m.aura.visible = false;
       } else if (isFlying) {
-        const flap = Math.sin(t * 72) * 0.68;
+        // Wingbeat tied to the airborne state (Lulzx flight.js wingHz 218 Hz, drawn as a fast visible stroke)
+        const flap = Math.sin(t * 96 + (m.wingPhaseOff || 0)) * 0.72;
         m.wingL.rotation.set(0.32 + flap, flyY, -0.08);
         m.wingR.rotation.set(-0.32 - flap, -flyY, -0.08);
         for (const lg of m.legs) {
@@ -3199,7 +3457,7 @@ function animate() {
         }
         m.aura.material.opacity = 0; m.aura.visible = false;
       }
-      const legsAirborne = isFlying || sp.wing_hz > 50 || sp.z > 0.008;
+      const legsAirborne = isFlying;
       if (m.isNMF && stg === 'adult' && sp.alive && !legsAirborne && sp.behavior !== 'grooming') {
         applyDrosophilaGait(m, sp, dt, legsAirborne);
       } else if (m.isNMF) {
@@ -3207,7 +3465,28 @@ function animate() {
       }
       if (m.isNMF && stg === 'adult' && sp.alive && m.legs && m.legs.length) {
         applyFlightLegTuck(m, sp, dt, isFlying);
+        if (!isFlying) {
+          // Grounded (walking, resting, feeding, drinking, grooming, foraging): all 6 legs extended
+          // to the floor in the standing stance. Never keep the tucked flight pose on the ground.
+          m.flightTuck = 0;
+          m.landExtendActive = false;
+          if (sp.behavior !== 'grooming') {
+            for (const lg of m.legs) {
+              if (!lg.k || typeof GAIT_TABLE === 'undefined') continue;
+              const q0 = gaitLookup(GAIT_TABLE[lg.k.replace(/^r/, 'l') + '_stance'], 0.0);
+              // only pull back legs that are still in a tucked flight pose (knee folded up)
+              if (lg.knee.rotation.z < -0.6) {
+                lg.hip.rotation.x = lg.side * q0[0];
+                lg.knee.rotation.x = lg.side * q0[1];
+                lg.hip.rotation.z = q0[2];
+                lg.knee.rotation.z = -0.12;
+              }
+            }
+          }
+        }
       }
+      m.airborneVis = !!isFlying;
+      m.legsExtendedVis = !isFlying;
       // Soft contact shadow disc under the fly, fading with flight height
       if (stg === 'adult') {
         if (!m.contactShadow) {
@@ -3224,7 +3503,7 @@ function animate() {
         m.contactShadow.rotation.z = -m.smoothYaw;
         const sLen = 0.30 * (1.0 + hAbove * 1.2), sWid = 0.20 * (1.0 + hAbove * 1.2);
         m.contactShadow.scale.set(sLen, sWid, 1);
-        m.contactShadow.material.opacity = 0.55 * fade;
+        m.contactShadow.material.opacity = 0.34 * fade;
         m.contactShadow.visible = fade > 0.03;
       } else if (m.contactShadow) {
         m.contactShadow.visible = false;
@@ -3263,7 +3542,7 @@ function animate() {
       if (m.isNMF && m.nmfHead) {
         const targetPitch = feedingNow ? 0.30 : 0.0;
         m.nmfHead.rotation.z += (targetPitch - m.nmfHead.rotation.z) * Math.min(1, dt * 6);
-        if (m.nmfEyes) m.nmfEyes.rotation.z = m.nmfHead.rotation.z;
+        if (m.nmfEyes) m.nmfEyes.rotation.set(0, 0, 0);
       }
       if (m.isNMF && m.nmfHead && !feedingNow && sp.alive && stg === 'adult') {
         // Independent neck actuation: head scans toward food / other flies while walking, resting or grooming
@@ -3275,7 +3554,7 @@ function animate() {
           lookYaw = Math.max(-0.45, Math.min(0.45, -rel * 0.5)) + Math.sin(t * 1.3) * 0.06;
         }
         m.nmfHead.rotation.y += (lookYaw - m.nmfHead.rotation.y) * Math.min(1, dt * 3.0);
-        if (m.nmfEyes) m.nmfEyes.rotation.y = m.nmfHead.rotation.y;
+        if (m.nmfEyes) m.nmfEyes.rotation.set(0, 0, 0);
         if (m.proboscis && m.proboscis.parent === m.nmfHead.parent) m.proboscis.rotation.y = m.nmfHead.rotation.y;
       }
       if (m.isNMF && stg === 'adult') {
@@ -3304,7 +3583,7 @@ function animate() {
             m.proboscis.position.y = m.proboscisBaseY;
             if (m.nmfHead) {
               m.nmfHead.rotation.z = 0.46 + bob * 0.03; // head pitched ~26 deg down toward the nectar
-              if (m.nmfEyes) m.nmfEyes.rotation.z = m.nmfHead.rotation.z;
+              if (m.nmfEyes) m.nmfEyes.rotation.set(0, 0, 0);
             }
             // Exact contact: move the real proboscis down until its lowest point touches the liquid surface
             m.root.updateMatrixWorld(true);
@@ -3324,7 +3603,7 @@ function animate() {
               m.contactGlisten.material.opacity = 0.35 + 0.3 * bob;
             }
           } else {
-            // Not feeding: the proboscis is fully retracted inside the head capsule (never sticks out)
+            // Not feeding: the proboscis is folded back under the head capsule
             m.proboscis.visible = false;
             m.proboscis.scale.set(1, 1, 1);
             m.proboscis.position.y = m.proboscisBaseY;
@@ -3356,44 +3635,103 @@ function animate() {
             const dxy = Math.hypot(dx, dz);
             if (dxy < 1e-5) { nx = 1; nz = 0; } else { nx = dx / dxy; nz = dz / dxy; }
             const need = Math.sqrt(Math.max(0, minW * minW - dy * dy));
-            const push = Math.max(0, need - dxy) * 0.5;
+            const push = Math.max(0, need - dxy) * 0.5 * Math.min(1, dt * 8.0);
             mA.root.position.x -= nx * push; mA.root.position.z -= nz * push;
             mB.root.position.x += nx * push; mB.root.position.z += nz * push;
+            mA.smoothPos.x = mA.root.position.x; mA.smoothPos.z = mA.root.position.z;
+            mB.smoothPos.x = mB.root.position.x; mB.smoothPos.z = mB.root.position.z;
           }
         }
       }
+      // Hard client-side guard: separation & smoothing can NEVER push ANY stage (egg, larva, pupa, adult) through glass walls, pedestal, or outer rim
+      const walls = (lastState.trials && lastState.trials.maze && lastState.trials.maze_walls) ? lastState.trials.maze_walls : [];
+      const outerLim = 0.444 * 2.0;
+      const pedLim = (0.022 + 0.048) * 2.0;
+      const allAlive = lastState.specimens.filter(sp => sp.alive && flyMeshes[sp.id]);
+      for (const sp of allAlive) {
+        const m = flyMeshes[sp.id];
+        const p = m.root.position;
+        for (let iter = 0; iter < 2; iter++) {
+          for (const w of walls) {
+            if (p.y > w.h * 2.0 + 0.06) continue;
+            const ax = (w.x1 - 0.5) * 2.0, az = (w.y1 - 0.5) * 2.0;
+            const bx = (w.x2 - 0.5) * 2.0, bz = (w.y2 - 0.5) * 2.0;
+            const wx = bx - ax, wz = bz - az;
+            const wlen2 = wx * wx + wz * wz;
+            if (wlen2 < 1e-9) continue;
+            const u = Math.max(0, Math.min(1, ((p.x - ax) * wx + (p.z - az) * wz) / wlen2));
+            const qx = ax + u * wx, qz = az + u * wz;
+            const dx = p.x - qx, dz = p.z - qz;
+            const d = Math.hypot(dx, dz);
+            const half = (w.t * 0.5 + 0.068) * 2.0;
+            if (d < half) {
+              const wlen = Math.sqrt(wlen2);
+              const wnx = -wz / wlen, wnz = wx / wlen;
+              const nx = d < 1e-6 ? wnx : dx / d, nz = d < 1e-6 ? wnz : dz / d;
+              p.x = qx + nx * (half + 0.003);
+              p.z = qz + nz * (half + 0.003);
+            }
+          }
+          if (p.y < (pH - pT)) {
+            const dxp = p.x - perchCX, dzp = p.z - perchCZ;
+            const dp = Math.hypot(dxp, dzp);
+            if (dp < pedLim) {
+              const nx = dp < 1e-6 ? 1 : dxp / dp, nz = dp < 1e-6 ? 0 : dzp / dp;
+              p.x = perchCX + nx * (pedLim + 0.003);
+              p.z = perchCZ + nz * (pedLim + 0.003);
+            }
+          }
+          const rc = Math.hypot(p.x, p.z);
+          if (rc > outerLim) {
+            p.x = (p.x / rc) * outerLim;
+            p.z = (p.z / rc) * outerLim;
+          }
+        }
+        m.smoothPos.x = p.x; m.smoothPos.z = p.z;
+        if (sp.id === lastState.active_id) activeTargetPos.copy(m.root.position);
+      }
     }
 
-    // Update 3D Swarm Synaptic/Pheromone Connection Links
-    let lPtr = 0;
-    if (lastState.swarm && lastState.swarm.enabled && lastState.swarm.links) {
-      for (const lnk of lastState.swarm.links) {
-        if (lPtr >= MAX_SWARM_LINKS) break;
-        const mA = flyMeshes[lnk[0]], mB = flyMeshes[lnk[1]];
-        if (!mA || !mB) continue;
-        swarmLinkPos[lPtr * 6 + 0] = mA.smoothPos.x;
-        swarmLinkPos[lPtr * 6 + 1] = mA.smoothPos.y + 0.03;
-        swarmLinkPos[lPtr * 6 + 2] = mA.smoothPos.z;
-        swarmLinkPos[lPtr * 6 + 3] = mB.smoothPos.x;
-        swarmLinkPos[lPtr * 6 + 4] = mB.smoothPos.y + 0.03;
-        swarmLinkPos[lPtr * 6 + 5] = mB.smoothPos.z;
-        lPtr++;
-      }
-      swarmLinkMat.opacity = 0.45 + 0.22 * Math.sin(t * 6.0);
-    }
-    swarmLinkGeo.setDrawRange(0, lPtr * 2);
-    swarmLinkGeo.attributes.position.needsUpdate = true;
+    // Inter-fly swarm connecting lines intentionally disabled
   }
 
   if (viewMode === 'room') {
+    if (flyScene.fog) flyScene.fog.density = 0.045;
+    if (typeof trialMats !== 'undefined' && trialMats.wall) trialMats.wall.opacity = 0.30;
     const r = flyOrbit.distRoom;
     flyCamera.position.set(Math.cos(flyOrbit.yaw)*Math.cos(flyOrbit.pitch)*r, 0.42 + Math.sin(flyOrbit.pitch)*r, Math.sin(flyOrbit.yaw)*Math.cos(flyOrbit.pitch)*r);
     flyCamera.lookAt(0, 0.30, 0);
   } else {
+    const activeSp = lastState && lastState.specimens ? lastState.specimens.find(s => s.id === lastState.active_id) : null;
+    const activeStg = activeSp ? (activeSp.life_stage || 'adult') : 'adult';
+    const focusYOff = activeStg === 'egg' ? 0.03 : (activeStg === 'larva' ? 0.025 : (activeStg === 'pupa' ? 0.04 : 0.02));
+    const desiredTarget = new THREE.Vector3(activeTargetPos.x, activeTargetPos.y + focusYOff, activeTargetPos.z);
+    if (!window._camFollow) window._camFollow = desiredTarget.clone();
+    if (flyScene.fog) flyScene.fog.density = 0.012;
+    if (typeof trialMats !== 'undefined' && trialMats.wall) trialMats.wall.opacity = 0.09;
+    const stgKey = (lastState && lastState.active_id) + ':' + activeStg;
+    if (window._camFollowId !== stgKey) {
+      window._camFollowId = stgKey;
+      window._camFollow.copy(desiredTarget);
+      if (activeStg === 'egg') flyOrbit.distMacro = 0.24;
+      else if (activeStg === 'larva') {
+        const ad = activeSp ? (activeSp.age_days || 2.5) : 2.5;
+        flyOrbit.distMacro = ad < 2.0 ? 0.30 : (ad < 3.0 ? 0.40 : 0.50);
+      } else if (activeStg === 'pupa') flyOrbit.distMacro = 0.50;
+      else flyOrbit.distMacro = 0.72;
+      if (activeStg !== 'adult' && flyOrbit.pitch < 0.36) flyOrbit.pitch = 0.44;
+    } else if (window._camFollow.distanceTo(desiredTarget) > 0.8) {
+      window._camFollow.copy(desiredTarget);
+    } else {
+      window._camFollow.lerp(desiredTarget, 1 - Math.exp(-9.0 * dt));
+    }
+    const camT = window._camFollow;
     const r = flyOrbit.distMacro;
-    flyCamera.position.set(activeTargetPos.x + Math.cos(flyOrbit.yaw)*Math.cos(flyOrbit.pitch)*r, activeTargetPos.y + 0.05 + Math.sin(flyOrbit.pitch)*r, activeTargetPos.z + Math.sin(flyOrbit.yaw)*Math.cos(flyOrbit.pitch)*r);
-    flyCamera.lookAt(activeTargetPos.x, activeTargetPos.y, activeTargetPos.z);
+    const camY = Math.max(0.06, camT.y + Math.sin(flyOrbit.pitch) * r);
+    flyCamera.position.set(camT.x + Math.cos(flyOrbit.yaw) * Math.cos(flyOrbit.pitch) * r, camY, camT.z + Math.sin(flyOrbit.yaw) * Math.cos(flyOrbit.pitch) * r);
+    flyCamera.lookAt(camT.x, camT.y, camT.z);
   }
+  try { syncDishPositions(); updateStimulusVisuals(); } catch (e) { console.error('gb196 visuals', e); }
   if (typeof waterRipple !== 'undefined') {
     const rp = 1.0 + 0.06 * Math.sin(t * 2.2);
     waterRipple.scale.set(rp, rp, 1);
@@ -3412,6 +3750,7 @@ function animate() {
     brainCamera.lookAt(0, 0, 0);
     spikeFlashMat.size = 0.072 + Math.sin(t * 14) * 0.014 + ((lastState && lastState.fly && lastState.fly.brain_burst) ? 0.08 : 0);
     brainRenderer.render(brainScene, brainCamera);
+    try { updateBrainLab(); } catch (e) { console.error('brain lab', e); }
   }
 }
 
@@ -3463,7 +3802,7 @@ window.setTrial = async function(action) {
 const trialGroup = new THREE.Group();
 roomGroup.add(trialGroup);
 const trialMats = {
-  wall: new THREE.MeshStandardMaterial({ color: '#6b7f99', roughness: 0.45, metalness: 0.15, transparent: true, opacity: 0.72 }),
+  wall: new THREE.MeshPhysicalMaterial({ color: '#cfe4f7', roughness: 0.08, metalness: 0.05, clearcoat: 0.9, clearcoatRoughness: 0.06, transparent: true, opacity: 0.28, depthWrite: false }),
   nectar: new THREE.MeshPhysicalMaterial({ color: '#f0b23c', roughness: 0.2, clearcoat: 0.8, emissive: '#6a3d05', emissiveIntensity: 0.35 }),
   danger: new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false }),
   light: new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
@@ -3520,8 +3859,7 @@ function updateTrialsVisual(s) {
     m.position.set(W((w.x1 + w.x2) / 2), w.h, W((w.y1 + w.y2) / 2));
     m.rotation.y = -Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
   });
-  trialObjs.nectar.visible = !!t.maze;
-  if (t.hidden_nectar) trialObjs.nectar.position.set(W(t.hidden_nectar.x), 0.012, W(t.hidden_nectar.y));
+  trialObjs.nectar.visible = false; // only the 2 real Petri dishes (food + water) are shown
   const place = (obj, z) => { obj.position.x = W(z.x); obj.position.z = W(z.y); };
   trialObjs.danger.visible = !!t.danger;
   if (t.danger_zone) place(trialObjs.danger, t.danger_zone);
@@ -3541,7 +3879,7 @@ function updateTrialsVisual(s) {
       rp.material.opacity = 0.6 * (1 - ph);
     }
   });
-  trialObjs.reward.visible = !!t.reward_zone;
+  trialObjs.reward.visible = false;
   if (t.reward_zone) {
     const z = t.reward_zone === 'sound' ? t.sound_zone : t.light_zone;
     if (z) trialObjs.reward.position.set(W(z.x), 0.008, W(z.y));
@@ -3633,6 +3971,281 @@ window.askMath = async function() {
     if (box) box.textContent = (res && res.reply) ? res.reply : 'Нет ответа';
   } catch (e) {}
 };
+
+
+// ===================== GB196_FRONTEND: model switch, brain lab, dish drag =====================
+let flyModelMode = 'nmf';
+window.toggleFlyModel = function() {
+  flyModelMode = flyModelMode === 'nmf' ? 'detailed' : 'nmf';
+  const btn = document.getElementById('modelSwitchBtn');
+  if (btn) btn.textContent = flyModelMode === 'nmf' ? 'Модель: NeuroMechFly v2 (Micro-CT)' : 'Модель: Детальная';
+  for (const m of Object.values(flyMeshes)) {
+    if (!m.procBody || !m.isNMF) continue;
+    if (flyModelMode === 'detailed') {
+      if (m.adultBody && m.adultBody.parent) m.adultBody.parent.remove(m.adultBody);
+      m.nmfBodyRef = m.adultBody;
+      m.procBody.visible = true;
+      m.root.add(m.procBody);
+      m.adultBody = m.procBody;
+    } else if (m.nmfBodyRef) {
+      if (m.procBody.parent) m.procBody.parent.remove(m.procBody);
+      m.root.add(m.nmfBodyRef);
+      m.adultBody = m.nmfBodyRef;
+    }
+  }
+};
+
+const BRAIN_LAB_REGIONS = [
+  { id: 'OL', reg: 0, name: 'OL: Зрительные доли', fn: 'Зрение, детекция движения и свет (фототаксис)', hz: b => ((b.region_optic || 0) + (b.visual_proj_left || 0) + (b.visual_proj_right || 0)) / 3, color: '#38bdf8' },
+  { id: 'MB', reg: 2, name: 'MB: Грибовидные тела', fn: 'Память и ассоциативное обучение', hz: b => b.region_mushroom_body || 0, color: '#fbbf24' },
+  { id: 'CX', reg: 3, name: 'CX: Центральный комплекс', fn: 'Компас, ориентация и навигация', hz: b => b.region_central_complex || 0, color: '#f472b6' },
+  { id: 'AL', reg: 4, name: 'AL: Обонятельные доли', fn: 'Обоняние: запах пищи, феромоны', hz: b => ((b.olfactory_left || 0) + (b.olfactory_right || 0)) / 2, color: '#34d399' },
+  { id: 'DN', reg: 5, name: 'DN: Нисходящие нейроны', fn: 'Команды телу: ходьба P9/DNp09, бегство GF, полёт', hz: b => b.region_descending || 0, color: '#fb923c' },
+  { id: 'GNG', reg: 1, name: 'GNG: Подглоточный ганглий', fn: 'Вкус и хоботок: сахарные GRN, мотонейрон MN9 (PER)', hz: b => b.mn9_proboscis || 0, color: '#a3e635', ventral: true },
+];
+let brainRegionsData = null;
+let brainLabelsOn = true;
+let brainHighlight = null;
+window.toggleBrainLabels = function() {
+  brainLabelsOn = !brainLabelsOn;
+  const b = document.querySelector('#brainLabPanel button:last-of-type');
+};
+function prepareBrainRegions() {
+  if (brainRegionsData || !brainRawPositions) return;
+  // region ids are stored after positions; reload regs from geometry colors is impossible, so fetch again synchronously via cached buffer
+  brainRegionsData = [];
+}
+async function loadBrainRegionIds() {
+  const [metaResp, binResp] = await Promise.all([fetch('/static/brain_3d_meta.json'), fetch('/static/brain_3d.bin')]);
+  const meta = await metaResp.json();
+  const buf = await binResp.arrayBuffer();
+  const N = meta.total_points;
+  const pos = new Float32Array(buf, 0, N * 3);
+  const regs = new Uint8Array(buf, N * 3 * 4, N);
+  brainRegionsData = { pos, regs, N, fwN: meta.flywire_points, counts: meta.region_counts, names: meta.regions };
+  for (const R of BRAIN_LAB_REGIONS) {
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    const ys = [];
+    for (let i = 0; i < meta.flywire_points; i++) if (regs[i] === R.reg) ys.push(pos[i*3+1]);
+    ys.sort((a, b) => a - b);
+    const yCut = ys.length ? ys[Math.floor(ys.length * 0.35)] : 0;
+    for (let i = 0; i < meta.flywire_points; i++) {
+      if (regs[i] !== R.reg) continue;
+      if (R.ventral && pos[i*3+1] > yCut) continue;
+      sx += pos[i*3]; sy += pos[i*3+1]; sz += pos[i*3+2]; n++;
+    }
+    R.center = new THREE.Vector3(sx / Math.max(1, n), sy / Math.max(1, n), sz / Math.max(1, n));
+    R.count = n;
+    const el = document.createElement('div');
+    el.className = 'brain-lab-label';
+    el.textContent = R.id;
+    el.title = R.name;
+    el.style.cssText = 'position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;font:700 11px sans-serif;color:#fff;background:rgba(0,0,0,0.55);border:1px solid ' + R.color + ';border-radius:10px;padding:1px 6px;text-shadow:0 0 4px #000;';
+    el.addEventListener('mouseenter', () => showBrainRegion(R));
+    el.addEventListener('click', () => { brainHighlight = R; showBrainRegion(R); });
+    document.getElementById('brainLabLabels').appendChild(el);
+    R.el = el;
+  }
+  const hi = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 12), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.22, depthWrite: false }));
+  hi.visible = false;
+  brainGroup.add(hi);
+  brainHighlightMesh = hi;
+}
+let brainHighlightMesh = null;
+function showBrainRegion(R) {
+  brainHighlight = R;
+  const b = (lastState && lastState.brain) || {};
+  const info = document.getElementById('brainLabInfo');
+  const counts = brainRegionsData ? brainRegionsData.counts : {};
+  const total = brainRegionsData ? (counts[brainRegionsData.names[R.reg]] || R.count) : R.count;
+  info.style.display = 'block';
+  info.innerHTML = '<b style="color:' + R.color + '">' + R.name + '</b><br/>Точек в 3D-карте: ' + R.count + '<br/>Функция: ' + R.fn + '<br/>Текущая частота: <b>' + Number(R.hz(b)).toFixed(1) + ' Гц</b>';
+  if (brainHighlightMesh && R.center) {
+    brainHighlightMesh.visible = true;
+    brainHighlightMesh.position.copy(R.center);
+    brainHighlightMesh.material.color.set(R.color);
+  }
+}
+loadBrainRegionIds().catch(e => console.error('brain regions', e));
+
+function updateBrainLab() {
+  if (!brainRegionsData) return;
+  const pane = brainPane.getBoundingClientRect();
+  const labelsRoot = document.getElementById('brainLabLabels');
+  if (!labelsRoot) return;
+  brainGroup.updateMatrixWorld(true);
+  brainCamera.updateMatrixWorld(true);
+  for (const R of BRAIN_LAB_REGIONS) {
+    if (!R.el || !R.center) continue;
+    if (!brainLabelsOn || viewMode !== 'split') { R.el.style.display = 'none'; continue; }
+    const v = R.center.clone().applyMatrix4(brainGroup.matrixWorld).project(brainCamera);
+    if (v.z > 1) { R.el.style.display = 'none'; continue; }
+    R.el.style.display = 'block';
+    R.el.style.left = ((v.x + 1) / 2 * pane.width) + 'px';
+    R.el.style.top = ((1 - v.y) / 2 * pane.height) + 'px';
+  }
+  if (brainHighlight) {
+    const b = (lastState && lastState.brain) || {};
+    const info = document.getElementById('brainLabInfo');
+    if (info && info.style.display !== 'none') {
+      const R = brainHighlight;
+      info.innerHTML = '<b style="color:' + R.color + '">' + R.name + '</b><br/>Точек в 3D-карте: ' + R.count + '<br/>Функция: ' + R.fn + '<br/>Текущая частота: <b>' + Number(R.hz(b)).toFixed(1) + ' Гц</b>';
+    }
+  }
+  const ex = lastState && lastState.brain_exp;
+  if (ex) {
+    const st = document.getElementById('brainExpStatus');
+    const names = { sugar: 'сахар GRN/MN9', escape: 'GF бегство', walk: 'P9 ходьба', groom: 'aDN чистка', dopamine: 'PAM дофамин' };
+    const abl = { smell: 'обоняние', vision: 'зрение', gng: 'хоботок', flight: 'полёт' };
+    if (st) st.textContent = ((ex.stim || []).length ? 'Стимуляция: ' + ex.stim.map(k => names[k] || k).join(', ') : '') + ((ex.ablate || []).length ? ' Блокада: ' + ex.ablate.map(k => abl[k] || k).join(', ') : '');
+    document.querySelectorAll('#brainLabPanel input[data-abl]').forEach(inp => { inp.checked = (ex.ablate || []).includes(inp.dataset.abl); });
+    // highlight stimulated circuit
+    const map = { sugar: 'GNG', escape: 'DN', walk: 'DN', groom: 'DN', dopamine: 'MB' };
+    if ((ex.stim || []).length) {
+      const R = BRAIN_LAB_REGIONS.find(r => r.id === map[ex.stim[0]]);
+      if (R && brainHighlight !== R) showBrainRegion(R);
+      if (R && brainHighlightMesh) brainHighlightMesh.scale.setScalar(1.0 + 0.18 * Math.sin(performance.now() / 120));
+    }
+  }
+}
+window.brainExperiment = async function(action, target, on) {
+  try {
+    const res = await postJson('/api/experiment', { action, target, on });
+    if (res && res.brain_exp && lastState) lastState.brain_exp = res.brain_exp;
+    const map = { sugar: 'GNG', escape: 'DN', walk: 'DN', groom: 'DN', dopamine: 'MB' };
+    if (action === 'stimulate') {
+      const R = BRAIN_LAB_REGIONS.find(r => r.id === map[target]);
+      if (R) showBrainRegion(R);
+    }
+    if (action === 'reset' && brainHighlightMesh) brainHighlightMesh.visible = false;
+  } catch (e) { console.error('experiment failed', e); }
+};
+
+// Dish drag and drop
+(function bindDishDrag() {
+  const el = flyRenderer.domElement;
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  let dragKind = null;
+  let lastSent = 0;
+  function setNdc(e) {
+    const rect = el.getBoundingClientRect();
+    ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+  function dishAt(e) {
+    setNdc(e);
+    ray.setFromCamera(ndc, flyCamera);
+    // Ignore the scent/mist Points clouds: they are large and made the ray hit the food dish
+    // even when the pointer was over the water dish, so the water dish could not be released.
+    const hits = ray.intersectObjects([dishGroup, waterDishGroup], true).filter(h => h.object.isMesh);
+    if (!hits.length) return null;
+    let o = hits[0].object;
+    while (o) {
+      if (o === dishGroup) return 'food';
+      if (o === waterDishGroup) return 'water';
+      o = o.parent;
+    }
+    return null;
+  }
+  function floorPoint(e) {
+    setNdc(e);
+    ray.setFromCamera(ndc, flyCamera);
+    const p = new THREE.Vector3();
+    if (!ray.ray.intersectPlane(floor, p)) return null;
+    return { x: Math.max(0.08, Math.min(0.92, p.x / 2 + 0.5)), y: Math.max(0.08, Math.min(0.92, p.z / 2 + 0.5)) };
+  }
+  async function sendDish(kind, pt) {
+    try { await postJson('/api/flymind/move_dish', { kind, x: pt.x, y: pt.y }); } catch (e) {}
+  }
+  function highlight(kind) {
+    fDishRim.material = kind === 'food' ? dishRimHot : glassRimMat;
+    wDishRim.material = kind === 'water' ? dishRimHot : glassRimMat;
+  }
+  const dishRimHot = glassRimMat.clone();
+  dishRimHot.emissive = new THREE.Color('#7dd3fc');
+  dishRimHot.emissiveIntensity = 0.9;
+  el.addEventListener('pointerdown', (e) => {
+    const k = dishAt(e);
+    if (!k) return;
+    dragKind = k;
+    flyOrbit.dragging = false;
+    flyOrbit.dishDrag = true;
+    activePointer = e.pointerId;
+    el.setPointerCapture && el.setPointerCapture(e.pointerId);
+    el.style.cursor = 'grabbing';
+    e.stopPropagation();
+  }, true);
+  el.addEventListener('pointermove', (e) => {
+    if (dragKind) {
+      flyOrbit.dragging = false;
+      const pt = floorPoint(e);
+      if (pt) {
+        const g = dragKind === 'food' ? dishGroup : waterDishGroup;
+        g.position.x = (pt.x - 0.5) * 2;
+        g.position.z = (pt.y - 0.5) * 2;
+        if (lastState) { const d = dragKind === 'food' ? lastState.food : lastState.water; if (d) { d.x = pt.x; d.y = pt.y; } }
+        const now = performance.now();
+        if (now - lastSent > 120) { lastSent = now; sendDish(dragKind, pt); }
+      }
+      el.style.cursor = 'grabbing';
+      return;
+    }
+    const k = dishAt(e);
+    highlight(k);
+    if (k) el.style.cursor = 'grab';
+  });
+  let activePointer = null;
+  function endDishDrag(e, send) {
+    if (!dragKind) { flyOrbit.dishDrag = false; return; }
+    if (send && e && typeof e.clientX === 'number') {
+      const pt = floorPoint(e);
+      if (pt) sendDish(dragKind, pt);
+    }
+    if (activePointer !== null && el.releasePointerCapture) {
+      try { if (el.hasPointerCapture && el.hasPointerCapture(activePointer)) el.releasePointerCapture(activePointer); } catch (err) {}
+    }
+    activePointer = null;
+    dragKind = null;
+    flyOrbit.dishDrag = false;
+    highlight(null);
+    el.style.cursor = '';
+  }
+  window.addEventListener('pointerup', (e) => endDishDrag(e, true));
+  window.addEventListener('pointercancel', (e) => endDishDrag(e, false));
+  el.addEventListener('lostpointercapture', (e) => endDishDrag(e, false));
+  window.addEventListener('blur', () => endDishDrag(null, false));
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') endDishDrag(null, false); });
+  el.addEventListener('pointerdown', (e) => {
+    if (dragKind && !dishAt(e)) endDishDrag(null, false);
+  }, true);
+  window.__dishDragState = () => ({ dragKind, dishDrag: !!flyOrbit.dishDrag });
+})();
+
+function syncDishPositions() {
+  if (!lastState) return;
+  if (flyOrbit.dishDrag) return;
+  if (lastState.food) dishGroup.position.set((lastState.food.x - 0.5) * 2, 0, (lastState.food.y - 0.5) * 2);
+  if (lastState.water) waterDishGroup.position.set((lastState.water.x - 0.5) * 2, 0, (lastState.water.y - 0.5) * 2);
+}
+
+// Light beam visual
+let lightBeam = null;
+function updateStimulusVisuals() {
+  if (!lastState || !lastState.trials) return;
+  const t = lastState.trials;
+  if (!lightBeam) {
+    lightBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.20, 0.9, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#fff4b8', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    lightBeam.visible = false;
+    flyScene.add(lightBeam);
+  }
+  if (t.light_cue && t.light_zone) {
+    lightBeam.visible = true;
+    lightBeam.position.set((t.light_zone.x - 0.5) * 2, 0.45, (t.light_zone.y - 0.5) * 2);
+    lightBeam.material.opacity = 0.18 + 0.08 * Math.sin(performance.now() / 180);
+  } else lightBeam.visible = false;
+}
 
 animate();
 </script>

@@ -1,0 +1,339 @@
+{
+  "source": "https://github.com/Social-Evolution-and-Behavior/crantpy/blob/9f0d48b44c68abce7e0ea80e0b93e971885dfc9f/docs/deep_dive/connectivity.ipynb",
+  "pre": "576460752732847432",
+  "cell_class": "PBt",
+  "threshold": 5,
+  "total_in_query": 180,
+  "edges": [
+    {
+      "row": 0,
+      "post": "576460752758099375",
+      "weight": 40,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 1,
+      "post": "576460752664985320",
+      "weight": 33,
+      "annotation": "EBc"
+    },
+    {
+      "row": 2,
+      "post": "576460752689030141",
+      "weight": 30,
+      "annotation": "EBc"
+    },
+    {
+      "row": 3,
+      "post": "576460752752135087",
+      "weight": 28,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 4,
+      "post": "576460752758006191",
+      "weight": 27,
+      "annotation": "EBc"
+    },
+    {
+      "row": 5,
+      "post": "576460752729281253",
+      "weight": 26,
+      "annotation": "FBc"
+    },
+    {
+      "row": 6,
+      "post": "576460752697201701",
+      "weight": 20,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 7,
+      "post": "576460752702612763",
+      "weight": 20,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 8,
+      "post": "576460752758046383",
+      "weight": 19,
+      "annotation": "FBc"
+    },
+    {
+      "row": 9,
+      "post": "576460752685009046",
+      "weight": 18,
+      "annotation": "EBc"
+    },
+    {
+      "row": 10,
+      "post": "576460752758294322",
+      "weight": 17,
+      "annotation": "EBc"
+    },
+    {
+      "row": 11,
+      "post": "576460752657139922",
+      "weight": 17,
+      "annotation": "EBc"
+    },
+    {
+      "row": 12,
+      "post": "576460752758139567",
+      "weight": 16,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 13,
+      "post": "576460752697314641",
+      "weight": 16,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 14,
+      "post": "576460752784993390",
+      "weight": 15,
+      "annotation": "FBc"
+    },
+    {
+      "row": 15,
+      "post": "576460752728449891",
+      "weight": 15,
+      "annotation": "PBt"
+    },
+    {
+      "row": 16,
+      "post": "576460752649286188",
+      "weight": 14,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 17,
+      "post": "576460752706673087",
+      "weight": 14,
+      "annotation": "PBt"
+    },
+    {
+      "row": 18,
+      "post": "576460752720709803",
+      "weight": 14,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 19,
+      "post": "576460752758159791",
+      "weight": 14,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 20,
+      "post": "576460752694810198",
+      "weight": 14,
+      "annotation": "PBt"
+    },
+    {
+      "row": 21,
+      "post": "576460752722571001",
+      "weight": 14,
+      "annotation": "PBt"
+    },
+    {
+      "row": 22,
+      "post": "576460752758008239",
+      "weight": 13,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 23,
+      "post": "576460752758212271",
+      "weight": 13,
+      "annotation": "FBc"
+    },
+    {
+      "row": 24,
+      "post": "576460752678916879",
+      "weight": 13,
+      "annotation": "PBt"
+    },
+    {
+      "row": 25,
+      "post": "576460752743581227",
+      "weight": 13,
+      "annotation": "PBt"
+    },
+    {
+      "row": 26,
+      "post": "576460752649280044",
+      "weight": 13,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 27,
+      "post": "576460752517027470",
+      "weight": 13,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 28,
+      "post": "576460752720672939",
+      "weight": 13,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 29,
+      "post": "576460752628085853",
+      "weight": 13,
+      "annotation": "PBt"
+    },
+    {
+      "row": 30,
+      "post": "576460752728493127",
+      "weight": 13,
+      "annotation": "PBt"
+    },
+    {
+      "row": 31,
+      "post": "576460752757994671",
+      "weight": 12,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 32,
+      "post": "576460752722793435",
+      "weight": 11,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 33,
+      "post": "576460752740657745",
+      "weight": 11,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 34,
+      "post": "576460752729283557",
+      "weight": 11,
+      "annotation": "PBt"
+    },
+    {
+      "row": 35,
+      "post": "576460752694809942",
+      "weight": 11,
+      "annotation": "PBt"
+    },
+    {
+      "row": 36,
+      "post": "576460752699961439",
+      "weight": 11,
+      "annotation": "PBt"
+    },
+    {
+      "row": 37,
+      "post": "576460752722573049",
+      "weight": 11,
+      "annotation": "PBt"
+    },
+    {
+      "row": 38,
+      "post": "576460752721575083",
+      "weight": 11,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 39,
+      "post": "576460752687951039",
+      "weight": 10,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 40,
+      "post": "576460752758176687",
+      "weight": 10,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 41,
+      "post": "576460752668431112",
+      "weight": 10,
+      "annotation": "EBc"
+    },
+    {
+      "row": 42,
+      "post": "576460752714070609",
+      "weight": 10,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 43,
+      "post": "576460752758147503",
+      "weight": 10,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 44,
+      "post": "576460752649435436",
+      "weight": 10,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 45,
+      "post": "576460752745118895",
+      "weight": 10,
+      "annotation": "PBt"
+    },
+    {
+      "row": 46,
+      "post": "576460752662162529",
+      "weight": 10,
+      "annotation": "EBc"
+    },
+    {
+      "row": 47,
+      "post": "576460752732341367",
+      "weight": 10,
+      "annotation": "PBt"
+    },
+    {
+      "row": 48,
+      "post": "576460752720827563",
+      "weight": 10,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 49,
+      "post": "576460752728495943",
+      "weight": 10,
+      "annotation": "FBc"
+    },
+    {
+      "row": 175,
+      "post": "576460752686098695",
+      "weight": 5,
+      "annotation": "FBc"
+    },
+    {
+      "row": 176,
+      "post": "576460752681077443",
+      "weight": 5,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 177,
+      "post": "576460752680886087",
+      "weight": 5,
+      "annotation": "Unknown"
+    },
+    {
+      "row": 178,
+      "post": "576460752672839224",
+      "weight": 5,
+      "annotation": "PBt"
+    },
+    {
+      "row": 179,
+      "post": "576460752792903537",
+      "weight": 5,
+      "annotation": "Unknown"
+    }
+  ]
+}

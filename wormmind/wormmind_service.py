@@ -12,12 +12,16 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from wormmind_engine import WormMindWorld
+import logging
+import multiprocessing
+# Many tiny matrices per animal. Do not start a BLAS thread pool per worm.
+for key in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):
+    os.environ[key] = "1"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 CONNECTOME_DIR = os.path.join(BASE_DIR, "connectome")
-DATA_DIR = os.path.join(BASE_DIR, "data")
+DATA_DIR = os.environ.get("ANTLUNE_WORM_DATA") or os.path.join(BASE_DIR, "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
 PORT = int(os.environ.get("ANTLUNE_WORMMIND_PORT", "18482"))
@@ -35,7 +39,12 @@ LORA_PATH = os.path.join(DATA_DIR, "lora_dataset.jsonl")
 CHAT_PATH = os.path.join(DATA_DIR, "chat_history.jsonl")
 
 WORLD_LOCK = threading.Lock()
-WORLD = WormMindWorld(CONNECTOME_DIR, DATA_DIR)
+WORLD = None
+STATUS = "loading"
+ERROR = ""
+PAUSE = False
+SIM_MS = 0
+LOG = logging.getLogger("wormmind")
 
 
 def sanitize_no_dashes(text: str) -> str:
@@ -156,16 +165,107 @@ def _call_llm(system_prompt: str, user_message: str, history: list) -> tuple:
 
 
 def _sim_loop():
-    last = time.perf_counter()
-    while True:
-        now = time.perf_counter()
-        dt = min(0.05, max(0.005, now - last))
-        last = now
+    global WORLD, STATUS, ERROR, SIM_MS
+    try:
+        # Windows spawn reimports this module. Only the server creates a world.
+        from wormmind_engine import WormMindWorld
+        world = WormMindWorld(CONNECTOME_DIR, DATA_DIR)
         with WORLD_LOCK:
-            paused = WORLD.paused
-            if not paused:
-                WORLD.step_all(dt)
-        time.sleep(0.25 if paused else 0.032)
+            world.paused = PAUSE
+            WORLD, STATUS = world, "ready"
+        last = window = time.perf_counter()
+        debt = progressed = 0.
+        while True:
+            if world.paused:
+                time.sleep(.025)
+                last = window = time.perf_counter()
+                debt = progressed = 0.
+                world.realtime_ratio = 0.
+                continue
+            now = time.perf_counter()
+            # Simulate full 5ms substeps. Keep fractional and delayed time.
+            if now-last < 2.:
+                debt += now-last
+            last = now
+            if debt < .02:
+                time.sleep(max(.0005, .02-debt))
+                continue
+            n = min(12, int(debt/.005))
+            with WORLD_LOCK:
+                if world.paused: continue
+                world.step_all(n*.005)
+                SIM_MS += n*5
+                progressed += n*.005
+                debt -= n*.005
+                now = time.perf_counter()
+                if now-window >= 1.:
+                    world.realtime_ratio = progressed/(now-window)
+                    window = now
+                    progressed = 0.
+            time.sleep(0)
+    except Exception as exc:
+        with WORLD_LOCK:
+            ERROR, STATUS = str(exc), "error"
+        LOG.exception("Simulation unavailable")
+
+
+def _guide_rows(state: dict) -> list:
+    worms = state.get("worms") or []
+    env = state.get("environment") or {}
+    life = state.get("lifecycle") or {}
+    sel = state.get("selected") or {}
+    beh = {}
+    for w in worms:
+        beh[w.get("behavior", "?")] = beh.get(w.get("behavior", "?"), 0) + 1
+    rows = [
+        ["Червей в чашке", len(worms)],
+        ["Самцов", life.get("male_count", 0)],
+        ["Гермафродитов", life.get("hermaphrodite_count", 0)],
+        ["Стадии", life.get("stages", {})],
+        ["Яиц на агаре", life.get("eggs_on_agar", 0)],
+        ["Всего отложено яиц", life.get("eggs_laid_total", 0)],
+        ["Смертей от старости", state.get("deaths_total", 0)],
+        ["Поведения", beh],
+        ["Кормушек с бактериями", len(env.get("food_patches") or [])],
+        ["Жизненный цикл включен", life.get("enabled")],
+        ["Скорость жизненного цикла", life.get("speed")],
+        ["Пауза", state.get("paused")],
+        ["Физика", state.get("physics_engine", "celegans-sim")],
+    ]
+    if sel:
+        rows += [
+            ["Выбранный червь", sel.get("name")],
+            ["Уровень мозга", sel.get("mode_label")],
+            ["Пол", sel.get("sex_label")],
+            ["Стадия", sel.get("stage_label")],
+            ["Поведение", sel.get("behavior")],
+            ["Скорость, мм/с", sel.get("speed_mm_s")],
+            ["Частота глотки, Гц", sel.get("pharynx_pump_hz")],
+            ["Съедено еды", sel.get("food_eaten")],
+            ["Откатов", sel.get("reversal_count")],
+            ["Омега-разворотов", sel.get("omega_turn_count")],
+            ["Индекс хемотаксиса", sel.get("chemotaxis_index")],
+            ["Возраст взрослой стадии, с", sel.get("adult_age_s")],
+            ["Срок жизни, с", sel.get("lifespan_s")],
+            ["Сила мышц (старение)", sel.get("vigor")],
+            ["Спит", sel.get("asleep")],
+            ["Нейромодуляторы", sel.get("neuromodulators")],
+            ["Ведущие нейроны", ", ".join(n.get("name", "") for n in (sel.get("active_top_neurons") or [])[:5])],
+        ]
+    return rows
+
+
+def _guide_fallback(state: dict, msg: str) -> str:
+    worms = state.get("worms") or []
+    sel = state.get("selected") or {}
+    env = state.get("environment") or {}
+    return sanitize_no_dashes(
+        "Сейчас в чашке " + str(len(worms)) + " червей и " + str(len(env.get("food_patches") or [])) + " кормушек с бактериями. "
+        "Выбранный червь: " + str(sel.get("name", "нет")) + ", поведение " + str(sel.get("behavior", "?")) + ", "
+        "скорость " + str(sel.get("speed_mm_s", 0)) + " мм/с. Физика тела считается движком celegans-sim. "
+        "Языковая модель гида сейчас не ответила, поэтому это краткая сводка по живым данным."
+    )
+
 
 
 class WormMindHandler(BaseHTTPRequestHandler):
@@ -209,11 +309,15 @@ class WormMindHandler(BaseHTTPRequestHandler):
             if ".." in rel:
                 return self._send_json(403, {"ok": False, "error": "forbidden"})
             return self._serve_file(os.path.join(STATIC_DIR, rel))
+        if path.startswith("/api/") and STATUS != "ready":
+            return self._send_json(200 if path == "/api/health" else 503, {
+                "ok": False, "status": STATUS, "error": ERROR, "paused": PAUSE})
         if path == "/api/health":
             with WORLD_LOCK:
                 return self._send_json(200, {
                     "ok": True,
-                    "service": "Antlune WormMind 3D",
+                    "service": "Antlune WormMind 3D", "status": STATUS, "sim_ms": SIM_MS,
+                    "realtime_ratio": round(WORLD.realtime_ratio,3),
                     "port": PORT,
                     "paused": WORLD.paused,
                     "connectome": WORLD.connectome.summary(),
@@ -223,7 +327,13 @@ class WormMindHandler(BaseHTTPRequestHandler):
                 return self._send_json(200, WORLD.xray_topology())
         if path == "/api/state":
             with WORLD_LOCK:
-                return self._send_json(200, WORLD.get_state())
+                st = WORLD.get_state()
+                st["sim_ms"] = SIM_MS
+            try:
+                st["ui_version"] = int(os.path.getmtime(os.path.join(STATIC_DIR, "index.html")))
+            except Exception:
+                st["ui_version"] = 0
+            return self._send_json(200, st)
         if path == "/api/chat/history":
             return self._send_json(200, {
                 "ok": True,
@@ -234,13 +344,17 @@ class WormMindHandler(BaseHTTPRequestHandler):
         return self._send_json(404, {"ok": False, "error": "not found"})
 
     def do_POST(self):
+        global PAUSE
         path = urlparse(self.path).path
         body = self._read_json()
 
+        if path != "/api/pause" and STATUS != "ready":
+            return self._send_json(503, {"ok":False,"status":STATUS,"error":ERROR})
         if path == "/api/pause":
             paused = bool(body.get("paused", False))
             with WORLD_LOCK:
-                WORLD.paused = paused
+                PAUSE = paused
+                if WORLD: WORLD.paused = paused
             return self._send_json(200, {"ok": True, "paused": paused})
 
         if path == "/api/trial":
@@ -253,11 +367,103 @@ class WormMindHandler(BaseHTTPRequestHandler):
 
         if path == "/api/spawn":
             mode = str(body.get("mode", "bio")).strip()
-            if mode not in ("bio", "supermind"):
+            mode = {"mega": "mega5m", "5m": "mega5m", "mega_5m": "mega5m", "llm": "supermind"}.get(mode, mode)
+            if mode not in ("bio", "mega5m", "supermind"):
                 mode = "bio"
+            sex = str(body.get("sex", "hermaphrodite")).strip().lower()
+            sex = {"male": "male", "самец": "male", "m": "male"}.get(sex, "hermaphrodite")
+            stage = str(body.get("stage", "adult")).strip()
+            stage = {"l1": "L1", "l2": "L2", "l3": "L3", "l4": "L4", "dauer": "dauer", "adult": "adult"}.get(stage.lower(), "adult")
             with WORLD_LOCK:
-                w = WORLD.spawn_worm(mode)
-                return self._send_json(200, {"ok": True, "worm_id": w.worm_id, "name": w.name})
+                sx = body.get("x")
+                sz = body.get("z")
+                w = WORLD.spawn_worm(mode, sex=sex, stage=stage,
+                                    x=float(sx) if sx is not None else None,
+                                    z=float(sz) if sz is not None else None)
+                return self._send_json(200, {"ok": True, "worm_id": w.worm_id, "name": w.name, "mode": w.mode, "sex": w.sex, "stage": w.stage})
+
+        if path == "/api/remove":
+            wid = str(body.get("worm_id", "")).strip() or None
+            with WORLD_LOCK:
+                res = WORLD.remove_worm(wid)
+            return self._send_json(200 if res.get("ok") else 404, res)
+
+        if path == "/api/lifecycle":
+            with WORLD_LOCK:
+                if "enabled" in body:
+                    WORLD.lifecycle_enabled = bool(body.get("enabled"))
+                if "speed" in body:
+                    try:
+                        WORLD.lifecycle_speed = max(0.1, float(body.get("speed")))
+                    except Exception:
+                        pass
+                WORLD.save_population()
+                return self._send_json(200, {"ok": True, "lifecycle": WORLD.lifecycle_summary()})
+
+        if path == "/api/lay_egg":
+            # Optional helper: place an egg on the agar next to the selected hermaphrodite (no artificial cap)
+            with WORLD_LOCK:
+                sel = WORLD.get_selected()
+                if sel is not None:
+                    x = body.get("x")
+                    z = body.get("z")
+                    mid = sel.nodes[sel.N_NODES // 2]
+                    WORLD.eggs.append({
+                        "id": f"egg-{WORLD.eggs_laid_total + 1}",
+                        "x": float(mid[0]) + 1.2 if x is None else float(x),
+                        "z": float(mid[1]) + 0.8 if z is None else float(z),
+                        "age_s": float(body.get("age_s", 0.0)),
+                        "sex": "male" if str(body.get("sex", "")) == "male" else "hermaphrodite",
+                        "mode": "bio",
+                        "angle": 0.5,
+                    })
+                    WORLD.eggs_laid_total += 1
+                return self._send_json(200, {"ok": True, "eggs_on_agar": len(WORLD.eggs)})
+
+        if path == "/api/food_patch":
+            action = str(body.get("action", "move")).strip()
+            with WORLD_LOCK:
+                res = WORLD.env.patch_action(action, pid=body.get("id"),
+                                             x=body.get("x"), z=body.get("z"))
+                WORLD.env.patches_dirty = True
+            return self._send_json(200, res)
+
+        if path == "/api/guide":
+            msg = str(body.get("message", "")).strip()
+            if not msg:
+                return self._send_json(400, {"ok": False, "error": "empty message"})
+            with WORLD_LOCK:
+                state = WORLD.get_state()
+            rows = _guide_rows(state)
+            payload = {
+                "sim": "worm",
+                "label": "WormMind 3D, черви C. elegans",
+                "about": ("Это симуляция червей C. elegans в чашке Петри с агаром. Тело, 95 мышц и коннектом из 302 нейронов "
+                          "считает движок celegans-sim: червь ползет волной по вязкому агару, делает плавные откаты и омега-развороты, "
+                          "ест бактерии глоткой, спит под управлением нейрона RIS, стареет и умирает от старости, откладывает яйца. "
+                          "Есть гермафродиты (302 нейрона) и самцы (385 нейронов), стадии яйцо, L1, L2, L3, L4, дауэр, взрослый, "
+                          "и три уровня мозга: 302/385 Био, 5M Мега, LLM Сверхразум. Вопрос пользователя касается именно червей."),
+                "controls": ("перетаскивать кормушки с бактериями мышью, добавлять кормушку кнопкой, выбирать червя кликом или кнопкой, "
+                             "запускать опыты Хемотаксис, Касание носа, Касание хвоста, Токсин, Тепловой градиент, Привыкание, "
+                             "добавлять червей разных уровней мозга, пола и стадии, включать жизненный цикл и менять его скорость, пауза"),
+                "rows": rows,
+                "history": body.get("history") or [],
+                "message": "Вопрос про червей C. elegans в WormMind 3D: " + msg,
+            }
+            reply, model = "", "offline"
+            try:
+                req = urllib.request.Request("http://127.0.0.1:18483/api/guide", data=json.dumps(payload).encode("utf-8"),
+                                             headers={"Content-Type": "application/json"}, method="POST")
+                with urllib.request.urlopen(req, timeout=90) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                reply = sanitize_no_dashes(str(data.get("reply") or ""))
+                model = str(data.get("model") or "")
+            except Exception as ex:
+                model = "error: " + type(ex).__name__
+            if not reply:
+                reply = _guide_fallback(state, msg)
+                model = model + "/local-summary"
+            return self._send_json(200, {"ok": True, "reply": reply, "model": model, "rows": rows})
 
         if path == "/api/select":
             wid = str(body.get("worm_id", "")).strip()
@@ -385,16 +591,17 @@ class WormMindHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.end_headers()
         self.wfile.write(data)
 
 
 def main():
-    t = threading.Thread(target=_sim_loop, daemon=True)
-    t.start()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), WormMindHandler)
-    server.serve_forever()
+    multiprocessing.freeze_support()
+    logging.basicConfig(filename=os.path.join(DATA_DIR, "wormmind-service.log"), level=logging.WARNING)
+    with ThreadingHTTPServer(("127.0.0.1", PORT), WormMindHandler) as server:
+        threading.Thread(target=_sim_loop, daemon=True).start()
+        server.serve_forever()
 
 
 if __name__ == "__main__":

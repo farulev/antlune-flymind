@@ -53,6 +53,20 @@
   .btn.active { background: var(--accent); color: #0B0D10; border-color: var(--accent); font-weight: 600; }
   .btn.pill { border-radius: 999px; padding: 4px 9px; font-size: 10.5px; }
   .btn.pill.active { background: rgba(217, 155, 67, 0.22); color: #F5C97B; border-color: var(--accent); }
+  .btn.btn-mega { border-color: rgba(196, 160, 255, 0.55); color: #E8D5A3; background: linear-gradient(135deg, rgba(212, 175, 95, 0.16), rgba(139, 92, 246, 0.18)); }
+  .btn.btn-mega:hover { border-color: #C4A0FF; }
+  .worm-chip.mega { border-color: rgba(196, 160, 255, 0.55); color: #E8D5A3; }
+  .worm-chip.mega.active { background: linear-gradient(135deg, #D4AF5F, #A78BFA); color: #120E1C; border-color: #E8D5A3; }
+  .mega-card { display: none; border-color: rgba(196, 160, 255, 0.40); background: linear-gradient(160deg, rgba(212, 175, 95, 0.07), rgba(139, 92, 246, 0.09)); }
+  .mega-card .stat-val { color: #E8D5A3; }
+  .mode-badge { display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border-soft); margin-left: 6px; vertical-align: middle; }
+  .mode-badge.mega { border-color: rgba(196, 160, 255, 0.6); color: #E8D5A3; background: rgba(139, 92, 246, 0.18); }
+  .mode-badge.sm { border-color: rgba(217, 155, 67, 0.6); color: #F5C97B; }
+  .mode-badge.bio { color: #7DD3FC; border-color: rgba(56, 189, 248, 0.5); }
+  .seg { display: flex; gap: 4px; margin-bottom: 5px; }
+  .seg .btn { flex: 1; padding: 4px 4px; font-size: 10.5px; text-align: center; }
+  .seg .btn.active { background: rgba(217, 155, 67, 0.22); color: #F5C97B; border-color: var(--accent); font-weight: 600; }
+  .seg-lbl { font-size: 10px; color: var(--muted); margin: 2px 0 3px; }
   .btn.warn { border-color: rgba(248,113,113,0.45); color: #FCA5A5; }
   .creator-badge {
     font-size: 10px; color: var(--muted); border-left: 1px solid var(--border-soft);
@@ -90,7 +104,10 @@
   .trial-btn.full { grid-column: 1 / -1; text-align: center; color: var(--muted); }
   .trial-note { font-size: 10.5px; color: var(--green); margin-top: 6px; min-height: 14px; line-height: 1.35; }
 
-  .worms-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+  .worms-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; max-height: 118px; overflow-y: auto; overflow-x: hidden; padding: 2px; scrollbar-width: thin; }
+  .worms-bar-hint { font-size: 9.5px; color: var(--muted); margin: -3px 0 7px 1px; line-height: 1.3; }
+  .worm-chip { user-select: none; touch-action: manipulation; }
+  .worm-chip:hover { border-color: var(--accent); }
   .worm-chip {
     background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft);
     color: var(--text); border-radius: 6px; padding: 4px 8px; font-size: 10.5px; cursor: pointer;
@@ -164,6 +181,25 @@
     border-radius: 999px; padding: 3px 12px; font-size: 10px; color: var(--muted);
     pointer-events: none; white-space: nowrap;
   }
+
+  #ai-guide {
+    position: fixed; left: 288px; bottom: 12px; width: 330px; z-index: 20;
+    background: rgba(10, 16, 24, 0.92); border: 1px solid rgba(217, 155, 67, 0.45);
+    border-radius: 10px; color: #e8eef5; font-size: 12px; pointer-events: auto;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  #ai-guide .guide-head { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; cursor: default; }
+  #ai-guide .guide-head strong { color: #F5C97B; font-weight: 600; }
+  #ai-guide.collapsed .guide-body { display: none; }
+  #ai-guide .guide-body { padding: 0 10px 10px; }
+  #ai-guide-log { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; margin-bottom: 6px; }
+  .guide-msg { padding: 5px 7px; border-radius: 7px; line-height: 1.35; white-space: pre-wrap; }
+  .guide-msg.user { background: rgba(56, 189, 248, 0.14); align-self: flex-end; }
+  .guide-msg.guide { background: rgba(217, 155, 67, 0.12); }
+  .guide-quick { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .guide-quick button, #ai-guide-send, #ai-guide-toggle, #btn-add-food { cursor: pointer; }
+  .guide-row { display: flex; gap: 4px; }
+  #ai-guide-input { flex: 1; min-width: 0; background: rgba(255,255,255,0.06); color: #e8eef5; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 4px 6px; }
 </style>
 </head>
 <body>
@@ -178,6 +214,7 @@
     </div>
   </div>
   <div class="controls">
+    <a class="btn" id="ant-link" style="text-decoration:none;color:#80e1cc" href="/static/ant/index.html">Муравей · 3D</a>
     <button id="btn-layer-cuticle" class="btn pill active">Кутикула</button>
     <button id="btn-layer-muscles" class="btn pill active">Мышцы (95)</button>
     <button id="btn-layer-neurons" class="btn pill active">Нейроны (302)</button>
@@ -186,8 +223,11 @@
     <div class="sep"></div>
     <button id="btn-xray" class="btn">Рентген 302</button>
     <button id="btn-pause" class="btn">Пауза</button>
-    <button id="btn-spawn-bio" class="btn">+ Био</button>
-    <button id="btn-spawn-sm" class="btn">+ Сверхразум</button>
+    <button id="btn-spawn-herm" class="btn">+ Гермафродит</button>
+    <button id="btn-spawn-male" class="btn">+ Самец</button>
+    <button id="btn-remove-worm" class="btn">Удалить</button>
+    <button id="btn-spawn-mega" class="btn btn-mega">+ 5M Мега</button>
+    <button id="btn-spawn-sm" class="btn">+ LLM</button>
     <div class="creator-badge">Создатель: <strong>Rodion Farulev</strong></div>
   </div>
 </div>
@@ -206,8 +246,56 @@
       <button class="trial-btn" data-trial="thermal">Тепловой градиент</button>
       <button class="trial-btn" data-trial="habituation">Привыкание (Tap)</button>
       <button class="trial-btn full" data-trial="reset">Сбросить среду агара</button>
+      <button class="trial-btn full" id="btn-add-food">Добавить кормушку с бактериями</button>
     </div>
     <div id="trial-note" class="trial-note"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>Пол, стадия и жизненный цикл</span></div>
+    <div class="seg-lbl">Пол</div>
+    <div class="seg" id="seg-sex">
+      <button class="btn active" data-sex="hermaphrodite">Гермафродит</button>
+      <button class="btn" data-sex="male">Самец</button>
+    </div>
+    <div class="seg-lbl">Стадия развития</div>
+    <div class="seg" id="seg-stage">
+      <button class="btn active" data-stage="adult">Взрослый</button>
+      <button class="btn" data-stage="L1">Личинка L1</button>
+      <button class="btn" data-stage="L4">Личинка L4</button>
+      <button class="btn" data-stage="dauer">Дауэр</button>
+    </div>
+    <div class="seg-lbl">Добавить выбранного червя</div>
+    <div class="seg">
+      <button class="btn" id="btn-add-bio">+ 302 Био</button>
+      <button class="btn btn-mega" id="btn-add-mega">+ 5M Мега</button>
+      <button class="btn" id="btn-add-sm">+ LLM</button>
+    </div>
+    <div class="seg">
+      <button class="btn active" id="btn-lifecycle">Жизненный цикл: вкл</button>
+      <button class="btn" id="btn-remove-worm-panel">Удалить червя</button>
+    </div>
+    <div id="life-info" class="trial-note"></div>
+  </div>
+
+  <div class="card mega-card" id="mega-card">
+    <div class="card-title">
+      <span>5M Мега-мозг</span>
+      <span id="mega-total" style="color:#E8D5A3; font-weight:600;">5 000 302 нейронов</span>
+    </div>
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-lbl">Всего нейронов</div><div id="mg-total" class="stat-val">5 000 302</div></div>
+      <div class="stat"><div class="stat-lbl">Ствол c302 + кора</div><div id="mg-split" class="stat-val">302 + 5 000 000</div></div>
+      <div class="stat"><div class="stat-lbl">Спайки коры за тик</div><div id="mg-spk" class="stat-val">0</div></div>
+      <div class="stat"><div class="stat-lbl">Активные, тыс.</div><div id="mg-actk" class="stat-val">0.00</div></div>
+      <div class="stat"><div class="stat-lbl">Слои L1 / L2 / L3</div><div id="mg-layers" class="stat-val">0 / 0 / 0</div></div>
+      <div class="stat"><div class="stat-lbl">Синапсы коры</div><div id="mg-syn" class="stat-val">30 000 000</div></div>
+      <div class="stat"><div class="stat-lbl">Пластичность STDP</div><div id="mg-plast" class="stat-val">0.000</div></div>
+      <div class="stat"><div class="stat-lbl">Ассоциативная память</div><div id="mg-mem" class="stat-val">0.00</div></div>
+      <div class="stat"><div class="stat-lbl">Выход: вперед / назад</div><div id="mg-ro" class="stat-val">0.00 / 0.00</div></div>
+      <div class="stat"><div class="stat-lbl">Шаг коры / тик</div><div id="mg-ms" class="stat-val">0 мс</div></div>
+    </div>
+    <div class="bar-row"><div class="bar-lbl">Память</div><div class="bar-track"><div id="mg-mem-bar" class="bar-fill" style="width:0%;background:linear-gradient(90deg,#D4AF5F,#A78BFA)"></div></div><div id="mg-mem-num" class="bar-num">0.00</div></div>
   </div>
 
   <div class="card">
@@ -216,6 +304,7 @@
       <span id="worm-name" style="color: var(--text);">Червь #1</span>
     </div>
     <div id="worms-bar" class="worms-bar"></div>
+    <div class="worms-bar-hint" id="worms-bar-hint">Выбор червя: кнопка выше, клик по телу червя на агаре, Tab или [ ]</div>
     <div class="stat-grid">
       <div class="stat"><div class="stat-lbl">Поведение</div><div id="st-beh" class="stat-val accent">forward</div></div>
       <div class="stat"><div class="stat-lbl">Скорость (RFT)</div><div id="st-spd" class="stat-val">0.00 мм/с</div></div>
@@ -223,6 +312,12 @@
       <div class="stat"><div class="stat-lbl">Насос глотки</div><div id="st-phar" class="stat-val">0.6 Гц</div></div>
       <div class="stat"><div class="stat-lbl">Омега-развороты</div><div id="st-omega" class="stat-val">0</div></div>
       <div class="stat"><div class="stat-lbl">Хемотаксис / Еда</div><div id="st-chemo" class="stat-val">0.00 / 0.0</div></div>
+      <div class="stat"><div class="stat-lbl">Пол</div><div id="st-sex" class="stat-val">Гермафродит</div></div>
+      <div class="stat"><div class="stat-lbl">Стадия</div><div id="st-stage" class="stat-val">Взрослый</div></div>
+      <div class="stat"><div class="stat-lbl">Активные нейроны</div><div id="st-neurons" class="stat-val">302</div></div>
+      <div class="stat"><div class="stat-lbl">Мышцы</div><div id="st-muscles" class="stat-val">95</div></div>
+      <div class="stat"><div class="stat-lbl">Яйца на агаре</div><div id="st-eggs" class="stat-val">0</div></div>
+      <div class="stat"><div class="stat-lbl">Длина тела</div><div id="st-len" class="stat-val">1.00 мм</div></div>
     </div>
   </div>
 
@@ -279,6 +374,21 @@
 
 <div class="hint-bottom">Вращение: перетаскивание мышью | Зум: колесо | Клик по червю: выбор | Shift+клик по агару: положить еду</div>
 
+<div id="ai-guide" class="collapsed">
+  <div class="guide-head"><strong>ИИ-гид WormMind</strong><button id="ai-guide-toggle" class="btn">ИИ-гид</button></div>
+  <div class="guide-body">
+    <div id="ai-guide-log"><div class="guide-msg guide">Спросите, что происходит с червями, что покрутить или какой опыт поставить.</div></div>
+    <div class="guide-quick">
+      <button class="btn" data-guide-q="Что сейчас происходит?">Что сейчас происходит?</button>
+      <button class="btn" data-guide-q="Что покрутить?">Что покрутить?</button>
+      <button class="btn" data-guide-q="Посоветуй опыт">Посоветуй опыт</button>
+    </div>
+    <div class="guide-row">
+      <input id="ai-guide-input" type="text" placeholder="Вопрос гиду о червях" />
+      <button id="ai-guide-send" class="btn">Спросить</button>
+    </div>
+  </div>
+</div>
 <script src="/static/three.min.js"></script>
 <script>
 (function() {
@@ -286,15 +396,17 @@
 
   const wrap = document.getElementById("canvas-wrap");
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x080B10);
-  scene.fog = new THREE.FogExp2(0x080B10, 0.0075);
+  window.__scene = scene;
+  window.__projectAgar = (x, z) => { const rect = renderer.domElement.getBoundingClientRect(); const p = projectToCanvasPx(x, 0.03, z, rect); return { x: rect.left + p.px, y: rect.top + p.py, ok: p.ok }; };
+  scene.background = new THREE.Color(0x0a0d11);
+  scene.fog = new THREE.FogExp2(0x0a0d11, 0.0052);
 
   const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.08, 260);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.98;
+  renderer.toneMappingExposure = 1.06;
   if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
   wrap.appendChild(renderer.domElement);
 
@@ -303,7 +415,7 @@
     full: { dist: 13.8, phi: 0.70, thetaOffset: 0.0, uFocus: 0.48 },
     head: { dist: 3.5,  phi: 0.94, thetaOffset: 0.28, uFocus: 0.105 },
     mid:  { dist: 4.1,  phi: 0.90, thetaOffset: 0.12, uFocus: 0.50 },
-    tail: { dist: 3.8,  phi: 0.88, thetaOffset: -0.22, uFocus: 0.86 },
+    tail: { dist: 6.4,  phi: 0.28, thetaOffset: 0.0, uFocus: 0.90 },
   };
   let activeCamPreset = "full";
   let camTheta = 0.75, camPhi = CAM_PRESETS.full.phi, camDist = CAM_PRESETS.full.dist;
@@ -311,6 +423,7 @@
   const camTarget = new THREE.Vector3(0, 0.5, 0);
   const desiredTarget = new THREE.Vector3(0, 0.5, 0);
   let userHasOrbited = false;
+  let cameraLocked = false;
 
   function applyCamera() {
     camera.position.set(
@@ -325,17 +438,17 @@
   }
   applyCamera();
 
-  // Studio 3-point + rim dark-field microscopy lighting
-  const hemi = new THREE.HemisphereLight(0x93c5fd, 0x060a12, 0.46);
+  // Realistic oblique-illumination / darkfield optical microscopy lighting
+  const hemi = new THREE.HemisphereLight(0xeef2f6, 0x101318, 0.56);
   scene.add(hemi);
-  const keyLight = new THREE.DirectionalLight(0xfff2dc, 0.96);
-  keyLight.position.set(16, 28, 14);
+  const keyLight = new THREE.DirectionalLight(0xfff6e8, 1.15);
+  keyLight.position.set(14, 26, 12);
   scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.92);
-  rimLight.position.set(-22, 10, -18);
+  const rimLight = new THREE.DirectionalLight(0xe4eeff, 0.58);
+  rimLight.position.set(-20, 12, -16);
   scene.add(rimLight);
-  const warmBounce = new THREE.DirectionalLight(0xd99b43, 0.36);
-  warmBounce.position.set(6, -12, 10);
+  const warmBounce = new THREE.DirectionalLight(0xdab882, 0.36);
+  warmBounce.position.set(6, -10, 10);
   scene.add(warmBounce);
 
   // Procedural microscopy textures
@@ -397,37 +510,133 @@
     const c = document.createElement("canvas");
     c.width = 1024; c.height = 1024;
     const ctx = c.getContext("2d");
-    // Dark-field DIC agar base
-    const bg = ctx.createRadialGradient(512, 512, 40, 512, 512, 512);
-    bg.addColorStop(0.0, "#0b111a");
-    bg.addColorStop(0.65, "#070b12");
-    bg.addColorStop(1.0, "#04070c");
+    // Deep optical darkfield NGM agar gel base (high contrast for translucent nematodes & OP50 lawns)
+    const bg = ctx.createRadialGradient(512, 512, 30, 512, 512, 512);
+    bg.addColorStop(0.0, "#12171e");
+    bg.addColorStop(0.48, "#0d1117");
+    bg.addColorStop(0.84, "#090c10");
+    bg.addColorStop(1.0, "#06080b");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 1024, 1024);
 
-    // Subtle 100 um microscopy grid (dish diameter = 80 units = 8 mm -> 100 um = 12.8 px)
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.045)";
-    ctx.lineWidth = 1;
-    const stepMinor = 12.8;
-    for (let p = 0; p <= 1024; p += stepMinor) {
-      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 1024); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(1024, p); ctx.stroke();
-    }
-    // 1 mm major grid lines
-    ctx.strokeStyle = "rgba(217, 155, 67, 0.085)";
-    ctx.lineWidth = 1.2;
-    for (let p = 0; p <= 1024; p += 128) {
-      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 1024); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(1024, p); ctx.stroke();
-    }
-    // Concentric millimeter rings
-    for (const rPx of [128, 256, 384, 496]) {
+    // Subtle organic agar gel hydration clouds
+    for (let i = 0; i < 42; i++) {
+      const s1 = Math.sin(i * 19.31 + 1.7) * 43758.5453;
+      const s2 = Math.sin(i * 73.17 + 4.2) * 19341.1234;
+      const s3 = Math.sin(i * 41.89 + 2.1) * 91823.4123;
+      const rx = (s1 - Math.floor(s1)) * 900 + 62;
+      const ry = (s2 - Math.floor(s2)) * 900 + 62;
+      const rr = 35 + (s3 - Math.floor(s3)) * 110;
+      const g = ctx.createRadialGradient(rx, ry, 2, rx, ry, rr);
+      g.addColorStop(0.0, "rgba(215, 224, 232, 0.022)");
+      g.addColorStop(1.0, "rgba(215, 224, 232, 0.0)");
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(512, 512, rPx, 0, Math.PI * 2);
-      ctx.strokeStyle = rPx === 496 ? "rgba(217, 155, 67, 0.42)" : "rgba(148, 163, 184, 0.13)";
-      ctx.lineWidth = rPx === 496 ? 2.5 : 1.1;
-      ctx.stroke();
+      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      ctx.fill();
     }
+
+    // Fine microscopic agar gel micro-grain (subtle optical scatter)
+    for (let i = 0; i < 2400; i++) {
+      const s1 = Math.sin(i * 12.9898) * 43758.5453;
+      const s2 = Math.sin(i * 78.233) * 19341.1234;
+      const s3 = Math.sin(i * 37.719) * 28411.771;
+      const x = (s1 - Math.floor(s1)) * 1024;
+      const y = (s2 - Math.floor(s2)) * 1024;
+      const r = 0.5 + (s3 - Math.floor(s3)) * 1.1;
+      const a = 0.014 + (s3 - Math.floor(s3)) * 0.026;
+      ctx.fillStyle = (i % 3 === 0)
+        ? "rgba(235, 228, 210, " + a.toFixed(3) + ")"
+        : "rgba(180, 194, 208, " + a.toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Delicate petri dish glass rim highlight & faint optical meniscus ring
+    ctx.beginPath();
+    ctx.arc(512, 512, 496, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(226, 232, 240, 0.22)";
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(512, 512, 486, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(217, 184, 130, 0.09)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeBacterialLawnTexture() {
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 512, 512);
+
+    // Organic slightly-ruffled E. coli OP50 lawn silhouette (coffee-ring bacterial edge on NGM agar)
+    const cx = 256, cy = 256, baseR = 212;
+    function lawnRadiusAt(ang) {
+      return baseR * (
+        1.0
+        + 0.045 * Math.sin(ang * 3.0 + 0.6)
+        + 0.028 * Math.cos(ang * 5.0 - 1.1)
+        + 0.016 * Math.sin(ang * 9.0 + 2.3)
+      );
+    }
+
+    // Soft outer diffusion halo
+    const halo = ctx.createRadialGradient(cx, cy, baseR * 0.55, cx, cy, baseR * 1.15);
+    halo.addColorStop(0.0, "rgba(218, 206, 168, 0.14)");
+    halo.addColorStop(0.72, "rgba(202, 192, 152, 0.08)");
+    halo.addColorStop(1.0, "rgba(202, 192, 152, 0.0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, baseR * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main organic matte bacterial lawn body
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i <= 128; i++) {
+      const ang = (i / 128) * Math.PI * 2;
+      const rr = lawnRadiusAt(ang);
+      const x = cx + Math.cos(ang) * rr;
+      const y = cy + Math.sin(ang) * rr;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    const bodyGrad = ctx.createRadialGradient(cx, cy, 12, cx, cy, baseR * 1.05);
+    bodyGrad.addColorStop(0.0, "rgba(226, 216, 178, 0.36)");
+    bodyGrad.addColorStop(0.68, "rgba(214, 204, 164, 0.28)");
+    bodyGrad.addColorStop(0.90, "rgba(238, 228, 188, 0.44)");
+    bodyGrad.addColorStop(1.0, "rgba(214, 204, 166, 0.04)");
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+    ctx.clip();
+
+    // Fine OP50 bacterial colony stippling inside the lawn
+    for (let i = 0; i < 900; i++) {
+      const s1 = Math.sin(i * 17.13 + 0.4) * 43758.5453;
+      const s2 = Math.sin(i * 63.71 + 1.9) * 19341.1234;
+      const s3 = Math.sin(i * 29.43 + 3.1) * 91823.4123;
+      const ang = (s1 - Math.floor(s1)) * Math.PI * 2;
+      const frac = Math.sqrt(s2 - Math.floor(s2));
+      const rr = frac * lawnRadiusAt(ang) * 0.97;
+      const x = cx + Math.cos(ang) * rr;
+      const y = cy + Math.sin(ang) * rr;
+      const dotR = 1.0 + (s3 - Math.floor(s3)) * 2.6;
+      const alpha = (frac > 0.78 ? 0.14 : 0.08) * (0.6 + 0.4 * (s3 - Math.floor(s3)));
+      ctx.fillStyle = "rgba(238, 229, 196, " + alpha.toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(x, y, dotR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = 4;
     return tex;
@@ -439,17 +648,17 @@
     const ctx = c.getContext("2d");
     const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 124);
     g.addColorStop(0.0, innerRgba);
-    g.addColorStop(0.5, innerRgba.replace(/[0-9.]+[)]$/, "0.24)"));
+    g.addColorStop(0.5, innerRgba.replace(/[0-9.]+[)]$/, "0.20)"));
     g.addColorStop(1.0, outerRgba);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
     if (stipple) {
-      for (let i = 0; i < 420; i++) {
+      for (let i = 0; i < 360; i++) {
         const a = Math.random() * Math.PI * 2;
-        const rr = Math.sqrt(Math.random()) * 112;
+        const rr = Math.sqrt(Math.random()) * 110;
         const x = 128 + Math.cos(a) * rr;
         const y = 128 + Math.sin(a) * rr;
-        ctx.fillStyle = "rgba(110, 231, 183, " + (0.06 + 0.12 * (1 - rr / 115)).toFixed(3) + ")";
+        ctx.fillStyle = "rgba(226, 218, 184, " + (0.04 + 0.09 * (1 - rr / 115)).toFixed(3) + ")";
         ctx.beginPath();
         ctx.arc(x, y, 0.8 + Math.random() * 1.8, 0, Math.PI * 2);
         ctx.fill();
@@ -460,14 +669,16 @@
 
   const cuticleBumpTex = makeCuticleBumpTexture();
   const muscleStripeTex = makeMuscleStripeTexture();
+  const bacterialLawnTex = makeBacterialLawnTexture();
 
-  // Agar Petri Dish
+  // Agar Petri Dish (moist optical NGM gel surface)
   const DISH_R = 40.0;
   const agarGeo = new THREE.CylinderGeometry(DISH_R, DISH_R, 1.0, 96);
   const agarMat = new THREE.MeshStandardMaterial({
     map: makeAgarReticleTexture(),
-    roughness: 0.86,
-    metalness: 0.02,
+    color: 0x464e58,
+    roughness: 0.94,
+    metalness: 0.0,
   });
   const agarMesh = new THREE.Mesh(agarGeo, agarMat);
   agarMesh.position.y = -0.51;
@@ -552,26 +763,47 @@
   const MAX_BODY_R = 0.50;
   const BODY_Y = MAX_BODY_R * 1.04;
 
+  // Per-worm morphology context, set before updating each worm visual
+  let curRadiusScale = 1.0;
+  let bodyLenScale = 1.0;
+  let curSex = "hermaphrodite";
+  let curStage = "adult";
+
+  function nematodeRadiusBase(u) {
+    if (u <= 0.0) return 0.002;
+    if (u < 0.048) {
+      // Smoothly closed rounded hemispherical anterior head / lips (no open hollow tube end)
+      const t = u / 0.048;
+      const dome = Math.sqrt(Math.max(0.0, 1.0 - Math.pow(1.0 - t, 2.0)));
+      return MAX_BODY_R * Math.max(0.004, 0.52 * dome);
+    }
+    if (u < 0.185) {
+      // Smooth widening over the two-bulb pharynx region
+      const t = (u - 0.048) / 0.137;
+      return MAX_BODY_R * (0.52 + 0.42 * (0.5 - 0.5 * Math.cos(Math.PI * t)));
+    }
+    if (u < 0.75) {
+      // Full adult hermaphrodite mid-body with gentle organic fullness around mid-body/vulva
+      const bulge = Math.sin(Math.PI * (u - 0.185) / 0.565);
+      return MAX_BODY_R * (0.94 + 0.07 * bulge);
+    }
+    // Graceful, smoothly closed finely tapered whip-like tail
+    const t = Math.min(1.0, (u - 0.75) / 0.25);
+    if (t >= 0.995) return 0.002;
+    return MAX_BODY_R * Math.max(0.004, 0.94 * Math.pow(1.0 - t, 1.65));
+  }
+
   function nematodeRadius(u) {
-    if (u <= 0.0) return 0.03;
-    if (u < 0.045) {
-      // Rounded anterior lips / buccal tip
-      const t = u / 0.045;
-      return MAX_BODY_R * (0.14 + 0.36 * Math.pow(t, 0.58));
+    let r = nematodeRadiusBase(u);
+    const maleTail = curSex === "male" && (curStage === "adult" || curStage === "L4");
+    if (maleTail && u > 0.78) {
+      // Male tail is slightly fuller before tapering cleanly to a rounded cloacal tip
+      const t = Math.min(1.0, (u - 0.78) / 0.22);
+      const maleProfile = MAX_BODY_R * 0.88 * Math.pow(Math.max(0.0, 1.0 - Math.pow(t, 2.4)), 0.55);
+      r = Math.max(r, maleProfile);
+      if (u >= 0.995) r = 0.002;
     }
-    if (u < 0.18) {
-      // Pharynx & head region widening
-      const t = (u - 0.045) / 0.135;
-      return MAX_BODY_R * (0.50 + 0.44 * (0.5 - 0.5 * Math.cos(Math.PI * t)));
-    }
-    if (u < 0.76) {
-      // Full adult hermaphrodite mid-body (slight fullness around vulva/uterus u=0.50)
-      const bulge = Math.sin(Math.PI * (u - 0.18) / 0.58);
-      return MAX_BODY_R * (0.94 + 0.08 * bulge);
-    }
-    // Finely tapered whip-like tail
-    const t = Math.min(1.0, (u - 0.76) / 0.24);
-    return MAX_BODY_R * Math.max(0.035, 0.94 * Math.pow(1.0 - t, 1.55));
+    return r * curRadiusScale;
   }
 
   // Two-bulb muscular pharynx radius profile (u in [0.014, 0.174])
@@ -710,11 +942,20 @@
     const { nLong, nRad } = geo.userData;
     const pos = geo.attributes.position.array;
     const norm = geo.attributes.normal.array;
+    const du = Math.max(1e-4, (uEnd - uStart) / nLong);
+    const approxLen = Math.max(2.0, 9.5 * bodyLenScale);
     for (let i = 0; i <= nLong; i++) {
       const s = i / nLong;
       const u = uStart + (uEnd - uStart) * s;
       const fr = sampleSpineFrame(spine, u);
       const r = radiusFn(u, s);
+      const uPrev = Math.max(uStart, u - du);
+      const uNext = Math.min(uEnd, u + du);
+      const drds = (radiusFn(uNext, Math.min(1, s + 1 / nLong)) - radiusFn(uPrev, Math.max(0, s - 1 / nLong))) / Math.max(1e-4, (uNext - uPrev) * approxLen);
+      const slopeClamped = Math.max(-2.2, Math.min(2.2, drds));
+      const invNorm = 1.0 / Math.hypot(1.0, slopeClamped);
+      const radComp = invNorm;
+      const tanComp = -slopeClamped * invNorm;
       let offDv = 0, offLr = 0;
       if (offsetFn) {
         const o = offsetFn(u, s);
@@ -734,9 +975,9 @@
         pos[k]     = cx + wx * r;
         pos[k + 1] = cy + wy * r;
         pos[k + 2] = cz + wz * r;
-        norm[k]     = wx;
-        norm[k + 1] = wy;
-        norm[k + 2] = wz;
+        norm[k]     = wx * radComp + fr.tx * tanComp;
+        norm[k + 1] = wy * radComp;
+        norm[k + 2] = wz * radComp + fr.tz * tanComp;
       }
     }
     geo.attributes.position.needsUpdate = true;
@@ -894,21 +1135,22 @@
     const root = new THREE.Group();
     root.userData = { wormId: id };
 
-    // 1. Cuticle & Hypodermis layer
+    // 1. Cuticle & Living Natural Body layer (always rendered so the worm never vanishes)
     const cuticleGroup = new THREE.Group();
-    const cuticleGeo = createDeformableTubeGeo(104, 32);
+    const cuticleGeo = createDeformableTubeGeo(140, 36);
+    const baseCuticleHex = mode === "supermind" ? 0xf5ebd2 : (mode === "mega5m" ? 0xebe4f5 : 0xf2ead9);
     const cuticleMat = new THREE.MeshPhysicalMaterial({
-      color: mode === "supermind" ? 0xe6f0ff : 0xdbeafe,
-      emissive: mode === "supermind" ? 0x1b150c : 0x0c1726,
-      emissiveIntensity: 0.24,
+      color: baseCuticleHex,
+      emissive: mode === "supermind" ? 0x241b0c : (mode === "mega5m" ? 0x251c3d : 0x1a1710),
+      emissiveIntensity: 0.10,
       bumpMap: cuticleBumpTex,
-      bumpScale: 0.022,
-      roughness: 0.16,
-      metalness: 0.04,
+      bumpScale: 0.018,
+      roughness: 0.18,
+      metalness: 0.02,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.10,
+      clearcoatRoughness: 0.08,
       transparent: true,
-      opacity: 0.23,
+      opacity: 0.32,
       depthWrite: false,
       side: THREE.FrontSide,
     });
@@ -917,11 +1159,62 @@
     cuticleMesh.userData = { wormId: id };
     cuticleGroup.add(cuticleMesh);
 
-    // Subtle anterior lip ring
+    // Natural living C. elegans internal translucency (visible when analytical overlays are OFF)
+    const naturalCoreGroup = new THREE.Group();
+    const natBodyGeo = createDeformableTubeGeo(104, 24);
+    const natBodyMat = new THREE.MeshPhysicalMaterial({
+      color: mode === "supermind" ? 0xebdcb8 : (mode === "mega5m" ? 0xe0d6ee : 0xe8ddc6),
+      emissive: 0x1c170f,
+      emissiveIntensity: 0.12,
+      roughness: 0.36,
+      metalness: 0.0,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.25,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: true,
+      side: THREE.FrontSide,
+    });
+    const natBodyMesh = new THREE.Mesh(natBodyGeo, natBodyMat);
+    natBodyMesh.renderOrder = 6;
+    natBodyMesh.userData = { wormId: id };
+    naturalCoreGroup.add(natBodyMesh);
+
+    const natGutGeo = createDeformableTubeGeo(64, 14);
+    const natGutMat = new THREE.MeshStandardMaterial({
+      color: 0x7a6c44,
+      emissive: 0x221d0f,
+      emissiveIntensity: 0.16,
+      roughness: 0.62,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+    });
+    const natGutMesh = new THREE.Mesh(natGutGeo, natGutMat);
+    natGutMesh.renderOrder = 7;
+    naturalCoreGroup.add(natGutMesh);
+
+    const natPharynxGeo = createDeformableTubeGeo(32, 14);
+    const natPharynxMat = new THREE.MeshStandardMaterial({
+      color: 0xd9bfa4,
+      emissive: 0x2e2116,
+      emissiveIntensity: 0.12,
+      roughness: 0.44,
+      transparent: true,
+      opacity: 0.54,
+      depthWrite: false,
+    });
+    const natPharynxMesh = new THREE.Mesh(natPharynxGeo, natPharynxMat);
+    natPharynxMesh.renderOrder = 8;
+    naturalCoreGroup.add(natPharynxMesh);
+    cuticleGroup.add(naturalCoreGroup);
+
+    // Hidden legacy lipRing reference kept for compatibility (anterior head is now smoothly closed)
     const lipRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.08, 0.022, 10, 20),
-      new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.35, transparent: true, opacity: 0.65 })
+      new THREE.TorusGeometry(0.04, 0.01, 8, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf2e4cc, roughness: 0.35, transparent: true, opacity: 0.0 })
     );
+    lipRing.visible = false;
     cuticleGroup.add(lipRing);
     root.add(cuticleGroup);
 
@@ -1086,12 +1379,98 @@
 
     root.add(neuronsGroup);
 
-    // Subtle agar crawl track line
+    // 5. Male copulatory apparatus: fan-shaped bursa, 9 pairs of sensory rays, 2 sclerotized spicules,
+    //    gubernaculum, hook, and male-specific neurons (CEM head neurons + tail ray/hook/spicule ganglia)
+    const maleGroup = new THREE.Group();
+    maleGroup.visible = false;
+    const fanGeo = new THREE.BufferGeometry();
+    const FAN_NU = 14, FAN_NV = 22;
+    fanGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array((FAN_NU + 1) * (FAN_NV + 1) * 3), 3));
+    const fanIdx = [];
+    for (let i = 0; i < FAN_NU; i++) {
+      for (let j = 0; j < FAN_NV; j++) {
+        const a = i * (FAN_NV + 1) + j;
+        const b = (i + 1) * (FAN_NV + 1) + j;
+        fanIdx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+    fanGeo.setIndex(fanIdx);
+    fanGeo.userData = { FAN_NU, FAN_NV };
+    const fanMat = new THREE.MeshPhysicalMaterial({
+      color: 0xeae0cc, emissive: 0x000000, emissiveIntensity: 0.0,
+      transparent: true, opacity: 0.16, roughness: 0.24, clearcoat: 0.85,
+      side: THREE.DoubleSide, depthWrite: false,
+    });
+    const fanMesh = new THREE.Mesh(fanGeo, fanMat);
+    fanMesh.frustumCulled = false;
+    fanMesh.renderOrder = 11;
+    maleGroup.add(fanMesh);
+
+    const RAY_PTS = 9;
+    const rayPos = new Float32Array(18 * RAY_PTS * 3);
+    const rayGeo = new THREE.BufferGeometry();
+    rayGeo.setAttribute("position", new THREE.BufferAttribute(rayPos, 3));
+    const rayLines = new THREE.LineSegments(
+      rayGeo,
+      new THREE.LineBasicMaterial({ color: 0xffc857, transparent: true, opacity: 1.0 })
+    );
+    rayLines.frustumCulled = false;
+    maleGroup.add(rayLines);
+    const rayTipMesh = new THREE.InstancedMesh(
+      sharedSomaGeo,
+      new THREE.MeshStandardMaterial({ color: 0xffe2a1, emissive: 0xb7791f, emissiveIntensity: 0.6, roughness: 0.3 }),
+      18
+    );
+    rayTipMesh.frustumCulled = false;
+    maleGroup.add(rayTipMesh);
+    const rayRodMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.012, 0.018, 1.0, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xd0891a, emissiveIntensity: 0.75, roughness: 0.28, depthTest: false }),
+      18
+    );
+    rayRodMesh.frustumCulled = false;
+    rayRodMesh.renderOrder = 18;
+    maleGroup.add(rayRodMesh);
+
+    const spiculeMat = new THREE.MeshStandardMaterial({ color: 0xc9842a, emissive: 0x8a4b08, emissiveIntensity: 0.7, roughness: 0.22, metalness: 0.18, depthTest: false, transparent: true, opacity: 1.0 });
+    const spicules = [0, 1].map(() => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.040, 1.0, 10), spiculeMat);
+      m.renderOrder = 20;
+      maleGroup.add(m);
+      return m;
+    });
+    const gubernaculum = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 1.0, 6),
+      new THREE.MeshStandardMaterial({ color: 0xe9d8a6, roughness: 0.3 }));
+    maleGroup.add(gubernaculum);
+    const hookMesh = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf1d59a, roughness: 0.3 }));
+    maleGroup.add(hookMesh);
+
+    // 83 male-specific neurons: 4 CEM + 79 tail neurons (rendered as small somata)
+    const maleSomaMesh = new THREE.InstancedMesh(
+      sharedSomaGeo,
+      new THREE.MeshBasicMaterial({ color: 0xf9a8d4 }),
+      83
+    );
+    maleSomaMesh.frustumCulled = false;
+    maleGroup.add(maleSomaMesh);
+    root.add(maleGroup);
+
+    // Pheromone halo (hermaphrodite ascaroside gradient) on the agar
+    const pheromone = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 3.2, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf0abfc, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false })
+    );
+    pheromone.rotation.x = -Math.PI / 2;
+    pheromone.visible = false;
+    scene.add(pheromone);
+
+    // Faint sinusoidal agar crawl track impression
     const trailGeo = new THREE.BufferGeometry();
     trailGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(300 * 3), 3));
     const trailMat = new THREE.LineBasicMaterial({
-      color: mode === "supermind" ? 0xD99B43 : 0x38BDF8,
-      transparent: true, opacity: 0.25
+      color: mode === "supermind" ? 0xd9c298 : (mode === "mega5m" ? 0xc5b8de : 0xbcc6d1),
+      transparent: true, opacity: 0.13, depthWrite: false
     });
     const trailLine = new THREE.Line(trailGeo, trailMat);
     trailLine.frustumCulled = false;
@@ -1102,9 +1481,12 @@
     const wv = {
       id, mode, root,
       cuticleGroup, cuticleGeo, cuticleMat, cuticleMesh, lipRing,
+      naturalCoreGroup, natBodyGeo, natBodyMat, natGutGeo, natPharynxGeo,
+      baseCuticleHex, fanMat,
       organsGroup, pharynxGeo, pharynxMesh, grinderBlades,
       lumenGeo, lumenMesh, intCellsMesh, granulesMesh, granuleSeeds,
-      gonadAntGeo, gonadPostGeo, eggsMesh, eggNucleiMesh, vulvaMesh,
+      gonadAntGeo, gonadPostGeo, gonadAntMesh, gonadPostMesh, eggsMesh, eggNucleiMesh, vulvaMesh,
+      maleGroup, fanMesh, rayLines, rayTipMesh, rayRodMesh, spicules, gubernaculum, hookMesh, maleSomaMesh, pheromone,
       musclesGroup, musclesMesh, muscleMat,
       neuronsGroup, somataMesh, nerveRingMesh, vncGeo, dncGeo, commLines, amphLines, neuriteLines: null,
       trailLine,
@@ -1114,33 +1496,268 @@
     return wv;
   }
 
+  const _axisY = new THREE.Vector3(0, 1, 0);
+  const _dir = new THREE.Vector3();
+  const _pa = new THREE.Vector3();
+  const _pb = new THREE.Vector3();
+
+  function placeRod(mesh, a, b, radiusScale) {
+    _dir.subVectors(b, a);
+    const len = _dir.length() || 1e-4;
+    mesh.position.copy(a).addScaledVector(_dir, 0.5);
+    mesh.quaternion.setFromUnitVectors(_axisY, _dir.normalize());
+    mesh.scale.set(radiusScale, len, radiusScale);
+  }
+
+  // Male tail frame helper: point at body coordinate u, dorsoventral offset dv, left-right offset lr (absolute units)
+  function tailPoint(spine, u, dv, lr, out) {
+    const fr = sampleSpineFrame(spine, u);
+    out.set(fr.x + fr.nx * dv, fr.y + lr, fr.z + fr.nz * dv);
+    return fr;
+  }
+
+  const RAY_PTS = 9;
+  function updateMaleTail(wv, worm, spine) {
+    const isMale = (worm.sex || "hermaphrodite") === "male";
+    const stage = worm.stage || "adult";
+    const fanStage = isMale && (stage === "adult" || stage === "L4");
+    wv.maleGroup.visible = isMale;
+    wv.pheromone.visible = false;
+    if (!isMale) {
+      // Hermaphrodite ascaroside pheromone halo, visible when a male is present (set in syncScene)
+      return;
+    }
+    const rs = worm.radius_scale !== undefined ? worm.radius_scale : 1.0;
+    const ls = worm.length_scale !== undefined ? worm.length_scale : 1.0;
+    const fanScale = fanStage ? (stage === "L4" ? 0.55 : 1.0) : 0.0;
+    // Biologically proportioned delicate translucent male bursa (only shown with cuticle/anatomy, never a bright white blob)
+    const anyAnalytical = layers.muscles || layers.neurons || layers.organs || layers.xray;
+    wv.fanMesh.visible = fanStage && (layers.cuticle || !anyAnalytical);
+    if (wv.fanMat) {
+      wv.fanMat.opacity = layers.xray ? 0.09 : (anyAnalytical ? 0.14 : 0.18);
+    }
+    wv.rayLines.visible = fanStage && layers.neurons;
+    wv.rayTipMesh.visible = fanStage && layers.neurons;
+    wv.rayRodMesh.visible = fanStage && layers.neurons;
+    for (const sp of wv.spicules) sp.visible = fanStage && layers.organs;
+    wv.gubernaculum.visible = fanStage && layers.organs;
+    wv.hookMesh.visible = fanStage && layers.organs;
+    wv.maleSomaMesh.visible = layers.neurons && (stage === "adult" || stage === "L4" || stage === "L3");
+
+    if (fanStage) {
+      // Biologically realistic C. elegans male copulatory bursa: delicate narrow translucent cuticular membrane hugging the posterior tip
+      const { FAN_NU, FAN_NV } = wv.fanMesh.geometry.userData;
+      const pos = wv.fanMesh.geometry.attributes.position.array;
+      const fanHalf = 0.54 * MAX_BODY_R * Math.max(0.7, rs) * fanScale;
+      const fanExt = 0.32 * ls * fanScale;
+      const fanShape = (a) => {
+        const w = Math.sin(Math.PI * Math.pow(Math.min(1.0, a), 0.78));
+        return fanHalf * Math.pow(Math.max(0.0, w), 0.85);
+      };
+      const fanFrame = (a) => {
+        const u = 0.88 + 0.155 * a;
+        const fr = sampleSpineFrame(spine, Math.min(u, 1.0));
+        const back = Math.max(0.0, u - 1.0) / 0.035 * fanExt;
+        return { fr, back };
+      };
+      let k = 0;
+      for (let i = 0; i <= FAN_NU; i++) {
+        const a = i / FAN_NU;
+        const { fr, back } = fanFrame(a);
+        const width = fanShape(a);
+        for (let j = 0; j <= FAN_NV; j++) {
+          const v = (j / FAN_NV) * 2.0 - 1.0;
+          const lat = v * width;
+          const yLift = 0.01 + 0.025 * (1.0 - v * v);
+          pos[k++] = fr.x + fr.tx * back + fr.nx * lat;
+          pos[k++] = fr.y + yLift;
+          pos[k++] = fr.z + fr.tz * back + fr.nz * lat;
+        }
+      }
+      wv.fanMesh.geometry.attributes.position.needsUpdate = true;
+      wv.fanMesh.geometry.computeVertexNormals();
+
+      // 9 pairs of sensory rays (rays 1 to 9, anterior to posterior) embedded in the bursa
+      const rp = wv.rayLines.geometry.attributes.position.array;
+      let ri = 0;
+      let ti = 0;
+      // ray directions: angle from the body axis, rays 1-3 anterolateral, 4-6 lateral, 7-9 posterolateral
+      const rayAngles = [-62, -48, -34, -18, -4, 12, 30, 50, 72];
+      for (let side = 0; side < 2; side++) {
+        const sgn = side === 0 ? 1.0 : -1.0;
+        for (let ray = 0; ray < 9; ray++) {
+          const a0 = 0.06 + (ray / 8) * 0.62;
+          const { fr, back } = fanFrame(a0);
+          const bx = fr.x + fr.tx * back;
+          const bz = fr.z + fr.tz * back;
+          const rBody = nematodeRadius(Math.min(0.88 + 0.155 * a0, 1.0)) * 0.42;
+          const baseLat = sgn * rBody;
+          const theta = rayAngles[ray] * Math.PI / 180.0;
+          // direction: lateral component plus posterior component along tail tangent
+          const dirLat = sgn * Math.cos(theta);
+          const dirBack = Math.sin(theta);
+          const latX = fr.nx, latZ = fr.nz;
+          const tx = fr.tx, tz = fr.tz; // posterior direction: spine tangent points from head toward tail
+          const rayLen = (ray === 5 ? 0.34 : 0.28) * fanHalf * (0.92 + 0.08 * Math.cos(theta));
+          const segs = RAY_PTS - 1;
+          let prev = null;
+          let tip = null;
+          let basePt = null;
+          for (let q = 0; q <= segs; q++) {
+            const t = q / segs;
+            const lat = baseLat + dirLat * rayLen * t;
+            const backOff = dirBack * rayLen * t;
+            // keep ray tips inside the fan outline
+            const px = bx + latX * lat + tx * backOff;
+            const py = fr.y + 0.075;
+            const pz = bz + latZ * lat + tz * backOff;
+            if (prev) {
+              rp[ri++] = prev[0]; rp[ri++] = prev[1]; rp[ri++] = prev[2];
+              rp[ri++] = px; rp[ri++] = py; rp[ri++] = pz;
+            }
+            prev = [px, py, pz];
+            if (!basePt) basePt = prev;
+            tip = prev;
+          }
+          tmpPos.set(tip[0], tip[1], tip[2]);
+          const tipR = (ray === 5 ? 0.040 : 0.030) * Math.max(0.6, rs);
+          tmpQuat.identity();
+          tmpScale.set(tipR, tipR, tipR);
+          tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+          wv.rayTipMesh.setMatrixAt(ti, tmpMat);
+          _pa.set(basePt[0], basePt[1] + 0.012, basePt[2]);
+          _pb.set(tip[0], tip[1] + 0.012, tip[2]);
+          _dir.subVectors(_pb, _pa);
+          const rodLen = _dir.length() || 1e-4;
+          tmpPos.copy(_pa).addScaledVector(_dir, 0.5);
+          tmpQuat.setFromUnitVectors(_axisY, _dir.normalize());
+          tmpScale.set(1.0, rodLen, 1.0);
+          tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+          wv.rayRodMesh.setMatrixAt(ti, tmpMat);
+          ti++;
+        }
+      }
+      wv.rayLines.geometry.attributes.position.needsUpdate = true;
+      wv.rayTipMesh.instanceMatrix.needsUpdate = true;
+      wv.rayRodMesh.instanceMatrix.needsUpdate = true;
+
+      // Two sclerotized copulatory spicules side by side along the tail midline, tips at the cloaca
+      const s0 = sampleSpineFrame(spine, 0.81);
+      const s1 = sampleSpineFrame(spine, 0.965);
+      for (let q = 0; q < 2; q++) {
+        const lat = (q === 0 ? 0.13 : -0.13) * rs;
+        _pa.set(s0.x + s0.nx * lat, s0.y + 0.18, s0.z + s0.nz * lat);
+        _pb.set(s1.x + s1.nx * lat * 0.7, s1.y + 0.18, s1.z + s1.nz * lat * 0.7);
+        placeRod(wv.spicules[q], _pa, _pb, Math.max(0.8, rs) * 1.15);
+      }
+      const g0 = sampleSpineFrame(spine, 0.84);
+      const g1 = sampleSpineFrame(spine, 0.95);
+      _pa.set(g0.x, g0.y + 0.15, g0.z);
+      _pb.set(g1.x, g1.y + 0.15, g1.z);
+      placeRod(wv.gubernaculum, _pa, _pb, Math.max(0.6, rs));
+      const hk = sampleSpineFrame(spine, 0.885);
+      wv.hookMesh.position.set(hk.x, hk.y + 0.16, hk.z);
+      wv.hookMesh.scale.setScalar(Math.max(0.7, rs));
+    }
+
+    // Male-specific neurons: CEMD/CEMV pairs in the head and the tail ganglia (ray, hook, spicule neurons)
+    if (wv.maleSomaMesh.visible) {
+      let mi = 0;
+      const cem = [[0.035, 0.55, 0.45], [0.035, 0.55, -0.45], [0.035, -0.55, 0.45], [0.035, -0.55, -0.45]];
+      for (const c of cem) {
+        localToWorld(spine, c[0], c[1], c[2], tmpPos);
+        const rr = 0.040 * Math.max(0.5, rs);
+        tmpQuat.identity();
+        tmpScale.set(rr, rr, rr);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        wv.maleSomaMesh.setMatrixAt(mi++, tmpMat);
+      }
+      for (let n = 0; n < 79; n++) {
+        const u = 0.80 + ((n * 0.618034) % 1.0) * 0.185;
+        const ang = n * 2.39996;
+        const rad = 0.55 + 0.25 * ((n * 0.37) % 1.0);
+        localToWorld(spine, u, Math.cos(ang) * rad, Math.sin(ang) * rad, tmpPos);
+        const rr = 0.034 * Math.max(0.5, rs);
+        tmpQuat.identity();
+        tmpScale.set(rr, rr, rr);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        wv.maleSomaMesh.setMatrixAt(mi++, tmpMat);
+      }
+      wv.maleSomaMesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function updateWormVisual(wv, worm, isSelected) {
     const spine = worm.spine;
     if (!spine || spine.length < 4) return;
     wv.lastSpine = spine;
+    curRadiusScale = worm.radius_scale !== undefined ? worm.radius_scale : 1.0;
+    curSex = worm.sex || "hermaphrodite";
+    curStage = worm.stage || "adult";
+    const lenScale = worm.length_scale !== undefined ? worm.length_scale : 1.0;
+    bodyLenScale = lenScale;
 
-    // Layer visibility & X-Ray 302 clarity
-    wv.cuticleGroup.visible = layers.cuticle;
+    // Layer visibility & Always-Visible Realistic Natural Body vs Analytical / X-Ray 302 modes
+    const anyAnalytical = layers.muscles || layers.neurons || layers.organs || layers.xray;
+    const naturalMode = !anyAnalytical;
+
+    // The living worm body is ALWAYS rendered so turning off all analytical toggles shows the realistic C. elegans
+    wv.cuticleGroup.visible = true;
+    wv.naturalCoreGroup.visible = naturalMode;
     wv.musclesGroup.visible = layers.muscles;
     wv.neuronsGroup.visible = layers.neurons;
     wv.organsGroup.visible = layers.organs;
 
-    wv.cuticleMat.opacity = layers.xray ? 0.095 : (isSelected ? 0.23 : 0.18);
+    if (curStage === "dauer") {
+      // Dauer cuticle is thick, darker amber-slate and radially constricted
+      wv.cuticleMat.color.setHex(0xa8a496);
+      wv.cuticleMat.opacity = layers.xray ? 0.16 : (naturalMode ? 0.72 : (layers.cuticle ? 0.44 : 0.14));
+      wv.natBodyMat.opacity = 0.84;
+    } else {
+      wv.cuticleMat.color.setHex(wv.baseCuticleHex);
+      if (naturalMode) {
+        // Rich translucent living C. elegans: glossy outer cuticle + softly visible internal gut & pharynx
+        wv.cuticleMat.opacity = layers.cuticle ? 0.48 : 0.30;
+        wv.natBodyMat.opacity = layers.cuticle ? 0.74 : 0.68;
+      } else if (layers.xray) {
+        wv.cuticleMat.opacity = layers.cuticle ? 0.12 : 0.06;
+      } else {
+        wv.cuticleMat.opacity = layers.cuticle ? 0.28 : 0.09;
+      }
+    }
+
+    if (wv.mode === "mega5m") {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.0022);
+      wv.cuticleMat.emissive.setHex(isSelected ? 0x523b8c : 0x35285c);
+      wv.cuticleMat.emissiveIntensity = layers.xray ? 0.16 : (naturalMode ? 0.14 + 0.06 * pulse : 0.24 + 0.10 * pulse);
+    } else {
+      wv.cuticleMat.emissiveIntensity = layers.xray ? 0.06 : (naturalMode ? 0.10 : 0.12);
+    }
+
     wv.muscleMat.opacity = layers.xray ? 0.42 : 0.80;
     if (wv.neuriteLines) {
       wv.neuriteLines.material.opacity = layers.xray ? 0.66 : 0.34;
     }
 
-    // 1. Update Cuticle & Lip Ring
-    if (layers.cuticle) {
-      updateTubeAlongSpine(wv.cuticleGeo, spine, 0.0, 1.0, (u) => nematodeRadius(u), null);
-      const noseFr = sampleSpineFrame(spine, 0.008);
-      wv.lipRing.position.set(noseFr.x, noseFr.y, noseFr.z);
-      tmpBasisX.set(noseFr.nx, 0, noseFr.nz);
-      tmpBasisY.set(0, 1, 0);
-      tmpBasisZ.set(noseFr.tx, 0, noseFr.tz);
-      tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
-      wv.lipRing.quaternion.setFromRotationMatrix(tmpMat);
+    // 1. Always update outer Cuticle geometry (and Natural Internal Core when in natural mode)
+    updateTubeAlongSpine(wv.cuticleGeo, spine, 0.0, 1.0, (u) => nematodeRadius(u), null);
+    if (naturalMode) {
+      updateTubeAlongSpine(wv.natBodyGeo, spine, 0.008, 0.992, (u) => nematodeRadius(u) * 0.86, null);
+      updateTubeAlongSpine(
+        wv.natGutGeo, spine, 0.185, 0.885,
+        (u) => nematodeRadius(u) * 0.42 * (0.88 + 0.12 * Math.sin(u * 26.0)),
+        null
+      );
+      const natBulbPulse = worm.pharynx_bulb !== undefined ? worm.pharynx_bulb : 0.5;
+      updateTubeAlongSpine(
+        wv.natPharynxGeo, spine, 0.018, 0.175,
+        (u, s) => {
+          const base = pharynxRadius(u) * 0.92;
+          const termWeight = Math.exp(-Math.pow((s - 0.87) / 0.12, 2));
+          return base * (1.0 + 0.14 * (natBulbPulse - 0.5) * termWeight);
+        },
+        null
+      );
     }
 
     // 2. Update Internal Organs
@@ -1201,7 +1818,7 @@
           tmpBasisZ.set(fr.tx, 0, fr.tz);
           tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
           tmpQuat.setFromRotationMatrix(tmpMat);
-          tmpScale.set(r * 0.27, r * 0.25, 0.21);
+          tmpScale.set(r * 0.27, r * 0.25, 0.21 * bodyLenScale);
           tmpMat.compose(tmpPos, tmpQuat, tmpScale);
           wv.intCellsMesh.setMatrixAt(ci++, tmpMat);
         }
@@ -1219,7 +1836,8 @@
           fr.z + fr.nz * Math.cos(gs.ang) * r
         );
         tmpQuat.identity();
-        tmpScale.set(gs.size, gs.size, gs.size);
+        const gsz = gs.size * curRadiusScale;
+        tmpScale.set(gsz, gsz, gsz);
         tmpMat.compose(tmpPos, tmpQuat, tmpScale);
         wv.granulesMesh.setMatrixAt(i, tmpMat);
       }
@@ -1261,10 +1879,10 @@
         tmpBasisZ.set(fr.tx, 0, fr.tz);
         tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
         tmpQuat.setFromRotationMatrix(tmpMat);
-        tmpScale.set(r * 0.21, r * 0.18, 0.145);
+        tmpScale.set(r * 0.21, r * 0.18, 0.145 * bodyLenScale);
         tmpMat.compose(tmpPos, tmpQuat, tmpScale);
         wv.eggsMesh.setMatrixAt(e, tmpMat);
-        tmpScale.set(r * 0.085, r * 0.085, 0.065);
+        tmpScale.set(r * 0.085, r * 0.085, 0.065 * bodyLenScale);
         tmpMat.compose(tmpPos, tmpQuat, tmpScale);
         wv.eggNucleiMesh.setMatrixAt(e, tmpMat);
       }
@@ -1280,7 +1898,20 @@
       tmpBasisZ.set(-vFr.nx, 0, -vFr.nz);
       tmpMat.makeBasis(tmpBasisX, tmpBasisY, tmpBasisZ);
       wv.vulvaMesh.quaternion.setFromRotationMatrix(tmpMat);
+
+      // Sex and stage specific reproductive anatomy
+      const isMale = curSex === "male";
+      const gonadDev = curStage === "L1" ? 0.0 : (curStage === "L2" ? 0.35 : (curStage === "L3" || curStage === "dauer" ? 0.6 : 1.0));
+      wv.gonadAntMesh.visible = gonadDev > 0.0 && !isMale;
+      wv.gonadPostMesh.visible = gonadDev > 0.0;
+      const adultHerm = !isMale && curStage === "adult";
+      wv.eggsMesh.visible = adultHerm;
+      wv.eggNucleiMesh.visible = adultHerm;
+      wv.vulvaMesh.visible = !isMale && (curStage === "adult" || curStage === "L4");
+      wv.vulvaMesh.scale.setScalar(curStage === "L4" ? 0.55 * curRadiusScale : curRadiusScale);
     }
+
+    try { updateMaleTail(wv, worm, spine); } catch (e) { window.__maleErr = String(e && e.stack || e); }
 
     // 3. Update All 95 Body-Wall Muscle Cells (4 Quadrants) with live NMJ activation wave
     if (layers.muscles) {
@@ -1307,7 +1938,7 @@
 
         const act = mAct && j < mAct.length ? (mAct[j] / 100.0) : 0.0;
         // Contracting muscle becomes slightly thicker & shorter (real sarcomere mechanics!)
-        const lenScale = 0.44 * (1.0 - 0.14 * Math.max(0, act));
+        const lenScale = 0.44 * bodyLenScale * (1.0 - 0.14 * Math.max(0, act));
         const widScale = r * 0.42 * (1.0 + 0.18 * Math.max(0, act));
         const thkScale = r * 0.24 * (1.0 + 0.18 * Math.max(0, act));
         tmpScale.set(widScale, thkScale, lenScale);
@@ -1337,7 +1968,7 @@
         const s = resolvedSomata[i];
         localToWorld(spine, s.u, s.dv, s.lr, tmpPos);
         const a = actArr && i < actArr.length ? (actArr[i] / 100.0) : 0.25;
-        const rad = s.r * (0.90 + 0.55 * a) * (layers.xray ? 1.18 : 1.0);
+        const rad = s.r * (0.90 + 0.55 * a) * (layers.xray ? 1.18 : 1.0) * curRadiusScale;
         tmpQuat.identity();
         tmpScale.set(rad, rad, rad);
         tmpMat.compose(tmpPos, tmpQuat, tmpScale);
@@ -1442,7 +2073,7 @@
       const cnt = Math.min(300, worm.trail.length);
       for (let i = 0; i < cnt; i++) {
         tPos[i * 3] = worm.trail[i][0];
-        tPos[i * 3 + 1] = 0.03;
+        tPos[i * 3 + 1] = 0.014;
         tPos[i * 3 + 2] = worm.trail[i][1];
       }
       wv.trailLine.geometry.setDrawRange(0, cnt);
@@ -1452,14 +2083,85 @@
 
   // Mouse orbit, zoom, click-select, Shift+click drop food
   let dragging = false, lastX = 0, lastY = 0;
+  let ptrActive = false, ptrDownX = 0, ptrDownY = 0, ptrMaxMove = 0, ptrShift = false, ptrButton = 0;
   const raycaster = new THREE.Raycaster();
   const mouse = new THREE.Vector2();
 
+  // Client-side selection (optimistic): applied instantly, confirmed by the server.
+  let clientSelectedId = null;
+  let clientSelectedAt = 0;
+  let wormOrderIds = [];
+
+  function effectiveSelectedId(st) {
+    if (clientSelectedId) {
+      const alive = !st || !st.worms || st.worms.some((w) => w.id === clientSelectedId);
+      if (alive && (performance.now() - clientSelectedAt) < 2500) return clientSelectedId;
+      if (st && st.selected_id === clientSelectedId) clientSelectedId = null;
+      else if (!alive) clientSelectedId = null;
+      else if ((performance.now() - clientSelectedAt) >= 2500) clientSelectedId = null;
+    }
+    return st ? st.selected_id : clientSelectedId;
+  }
+
+  function markChipActive(id) {
+    document.querySelectorAll("#worms-bar .worm-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.wormId === id);
+    });
+  }
+
+  function selectWorm(id, focus) {
+    if (!id) return;
+    clientSelectedId = id;
+    clientSelectedAt = performance.now();
+    markChipActive(id);
+    if (focus) {
+      // Camera follows the newly selected worm again
+      cameraLocked = false;
+    }
+    const st = window.__lastState;
+    if (st && st.worms) {
+      const w = st.worms.find((x) => x.id === id);
+      if (w) {
+        const wn = document.getElementById("worm-name");
+        if (wn) wn.textContent = w.name;
+      }
+    }
+    postJson("/api/select", { worm_id: id }).then(() => { pollState(); }).catch(() => {});
+  }
+
+  function cycleWorm(dir) {
+    const st = window.__lastState;
+    const ids = (st && st.worms) ? st.worms.map((w) => w.id) : wormOrderIds;
+    if (!ids.length) return;
+    const cur = effectiveSelectedId(st);
+    let i = ids.indexOf(cur);
+    if (i < 0) i = 0;
+    const next = ids[(i + dir + ids.length) % ids.length];
+    selectWorm(next, true);
+    const chip = document.querySelector('#worms-bar .worm-chip[data-worm-id="' + next + '"]');
+    if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: "nearest" });
+  }
+
+  window.addEventListener("keydown", (e) => {
+    const t = e.target;
+    const tag = t && t.tagName ? t.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "textarea" || tag === "select" || (t && t.isContentEditable)) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === "Tab") { e.preventDefault(); cycleWorm(e.shiftKey ? -1 : 1); }
+    else if (e.key === "]") { e.preventDefault(); cycleWorm(1); }
+    else if (e.key === "[") { e.preventDefault(); cycleWorm(-1); }
+  });
+
   renderer.domElement.addEventListener("pointerdown", (e) => {
     dragging = true; lastX = e.clientX; lastY = e.clientY;
+    ptrActive = true; ptrDownX = e.clientX; ptrDownY = e.clientY; ptrMaxMove = 0;
+    ptrShift = !!e.shiftKey; ptrButton = e.button;
   });
-  window.addEventListener("pointerup", () => { dragging = false; });
   window.addEventListener("pointermove", (e) => {
+    if (foodDragId) return;
+    if (ptrActive) {
+      ptrMaxMove = Math.max(ptrMaxMove, Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY));
+    }
     if (!dragging) return;
     const dx = e.clientX - lastX, dy = e.clientY - lastY;
     lastX = e.clientX; lastY = e.clientY;
@@ -1469,18 +2171,20 @@
     userHasOrbited = true;
     applyCamera();
   });
-  renderer.domElement.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    camDist = Math.max(2.0, Math.min(48.0, camDist + e.deltaY * 0.015));
-    desiredDist = camDist;
-    applyCamera();
-  }, { passive: false });
-
-  renderer.domElement.addEventListener("click", (e) => {
-    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-    raycaster.setFromCamera(mouse, camera);
-    if (e.shiftKey) {
+  window.addEventListener("pointerup", (e) => {
+    if (foodDragId) { dragging = false; ptrActive = false; return; }
+    dragging = false;
+    if (!ptrActive) return;
+    ptrActive = false;
+    if (ptrButton !== 0) return;
+    const moved = Math.max(ptrMaxMove, Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY));
+    if (moved >= 8) return; // orbit drag, not a click
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return;
+    if (ptrShift || e.shiftKey) {
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
       const hits = raycaster.intersectObject(agarMesh);
       if (hits.length) {
         const pt = hits[0].point;
@@ -1490,13 +2194,81 @@
       }
       return;
     }
-    const bodyMeshes = Array.from(wormVisuals.values()).map((w) => w.cuticleMesh);
-    const hits = raycaster.intersectObjects(bodyMeshes);
-    if (hits.length) {
-      const wid = hits[0].object.userData.wormId;
-      if (wid) postJson("/api/select", { worm_id: wid });
-    }
+    const wid = pickWormAtScreen(e.clientX, e.clientY, 36);
+    window.__lastPick = { x: e.clientX, y: e.clientY, id: wid, t: Date.now() };
+    if (wid) selectWorm(wid, true);
   });
+  window.addEventListener("pointercancel", () => { dragging = false; ptrActive = false; });
+  renderer.domElement.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    camDist = Math.max(2.0, Math.min(48.0, camDist + e.deltaY * 0.015));
+    desiredDist = camDist;
+    applyCamera();
+  }, { passive: false });
+
+  // Screen-space spine picker: projects every worm spine point with camera.project()
+  // (which honours camera.setViewOffset) and measures pixel distance to the spine polyline.
+  const pickVec = new THREE.Vector3();
+  function projectToCanvasPx(x, y, z, rect) {
+    pickVec.set(x, y, z);
+    // Points behind the camera give exploding projected coordinates: reject them via view-space depth
+    const viewZ = pickVec.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    pickVec.project(camera);
+    return {
+      px: (pickVec.x * 0.5 + 0.5) * rect.width,
+      py: (-pickVec.y * 0.5 + 0.5) * rect.height,
+      ok: viewZ < 0 && pickVec.z > -1 && pickVec.z < 1,
+    };
+  }
+  function distPointSeg(px, py, ax, ay, bx, by) {
+    const vx = bx - ax, vy = by - ay;
+    const wx = px - ax, wy = py - ay;
+    const c2 = vx * vx + vy * vy;
+    let t = c2 > 1e-9 ? (vx * wx + vy * wy) / c2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * vx), py - (ay + t * vy));
+  }
+  function wormScreenSpine(id, rect) {
+    const wv = wormVisuals.get(id);
+    let spine = wv && wv.lastSpine;
+    if (!spine) {
+      const st = window.__lastState;
+      const w = st && st.worms ? st.worms.find((x) => x.id === id) : null;
+      spine = w ? w.spine : null;
+    }
+    if (!spine || spine.length < 2) return null;
+    return spine.map((p) => projectToCanvasPx(p[0], BODY_Y, p[1], rect));
+  }
+  function pickWormAtScreen(clientX, clientY, radiusPx) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const cx = clientX - rect.left, cy = clientY - rect.top;
+    camera.updateMatrixWorld();
+    let bestId = null, bestD = radiusPx;
+    for (const id of wormVisuals.keys()) {
+      const pts = wormScreenSpine(id, rect);
+      if (!pts) continue;
+      let dmin = Infinity;
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (!pts[i].ok || !pts[i + 1].ok) continue;
+        const d = distPointSeg(cx, cy, pts[i].px, pts[i].py, pts[i + 1].px, pts[i + 1].py);
+        if (d < dmin) dmin = d;
+      }
+      if (dmin <= bestD) { bestD = dmin; bestId = id; }
+    }
+    return bestId;
+  }
+  // Debug/testing helper: projected spine pixel coordinates (relative to canvas) per worm
+  window.__wormScreenSpines = () => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    camera.updateMatrixWorld();
+    const out = {};
+    for (const id of wormVisuals.keys()) {
+      const pts = wormScreenSpine(id, rect);
+      out[id] = pts ? pts.map((p) => [Math.round(p.px + rect.left), Math.round(p.py + rect.top)]) : null;
+    }
+    out.__selected = effectiveSelectedId(window.__lastState);
+    return out;
+  };
 
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -1541,13 +2313,43 @@
 
   const btnPause = document.getElementById("btn-pause");
   btnPause.onclick = async () => {
-    const r = await postJson("/api/pause", {});
+    const r = await postJson("/api/pause", {paused:!window.__lastState?.paused});
     btnPause.classList.toggle("warn", !!r.paused);
     btnPause.textContent = r.paused ? "Продолжить" : "Пауза";
   };
 
-  document.getElementById("btn-spawn-bio").onclick = () => postJson("/api/spawn", { mode: "bio" });
-  document.getElementById("btn-spawn-sm").onclick = () => postJson("/api/spawn", { mode: "supermind" });
+  let spawnSex = "hermaphrodite";
+  let spawnStage = "adult";
+  function spawnWorm(mode) {
+    return postJson("/api/spawn", { mode, sex: spawnSex, stage: spawnStage });
+  }
+  document.getElementById("btn-spawn-herm").onclick = () => postJson("/api/spawn", { mode: "bio", sex: "hermaphrodite", stage: spawnStage });
+  document.getElementById("btn-spawn-male").onclick = () => postJson("/api/spawn", { mode: "bio", sex: "male", stage: spawnStage });
+  document.getElementById("btn-remove-worm").onclick = () => postJson("/api/remove", {});
+  document.getElementById("btn-remove-worm-panel").onclick = () => postJson("/api/remove", {});
+  document.getElementById("btn-spawn-mega").onclick = () => spawnWorm("mega5m");
+  document.getElementById("btn-spawn-sm").onclick = () => spawnWorm("supermind");
+  document.getElementById("btn-add-bio").onclick = () => spawnWorm("bio");
+  document.getElementById("btn-add-mega").onclick = () => spawnWorm("mega5m");
+  document.getElementById("btn-add-sm").onclick = () => spawnWorm("supermind");
+  document.querySelectorAll("#seg-sex .btn").forEach((b) => {
+    b.onclick = () => {
+      spawnSex = b.dataset.sex;
+      document.querySelectorAll("#seg-sex .btn").forEach((x) => x.classList.toggle("active", x === b));
+    };
+  });
+  document.querySelectorAll("#seg-stage .btn").forEach((b) => {
+    b.onclick = () => {
+      spawnStage = b.dataset.stage;
+      document.querySelectorAll("#seg-stage .btn").forEach((x) => x.classList.toggle("active", x === b));
+    };
+  });
+  const btnLife = document.getElementById("btn-lifecycle");
+  let lifecycleOn = true;
+  btnLife.onclick = async () => {
+    const r = await postJson("/api/lifecycle", { enabled: !lifecycleOn });
+    if (r && r.lifecycle) lifecycleOn = !!r.lifecycle.enabled;
+  };
 
   // Camera presets
   document.querySelectorAll("[data-cam]").forEach((b) => {
@@ -1557,6 +2359,7 @@
       desiredDist = pr.dist;
       desiredPhi = pr.phi;
       userHasOrbited = false;
+      cameraLocked = false;
       document.querySelectorAll("[data-cam]").forEach((x) => x.classList.toggle("active", x === b));
     };
   });
@@ -1569,6 +2372,48 @@
     },
     setXray(on) {
       if (layers.xray !== !!on) btnXray.click();
+    },
+    setView(dist, phi, theta) {
+      userHasOrbited = true;
+      if (dist) { camDist = dist; desiredDist = dist; }
+      if (phi) { camPhi = phi; desiredPhi = phi; }
+      if (theta !== undefined && theta !== null) camTheta = theta;
+    },
+    snapTarget() {
+      camTarget.copy(desiredTarget);
+      camDist = desiredDist;
+      camPhi = desiredPhi;
+      applyCamera();
+    },
+    frameAll(dist, phi) {
+      const st = window.__lastState;
+      if (!st) return null;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      const add = (x, z) => {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      };
+      for (const w of (st.worms || [])) {
+        for (const pt of (w.spine || [])) add(pt[0], pt[1]);
+      }
+      for (const e of (st.eggs || [])) add(e.x, e.z);
+      if (!isFinite(minX)) return null;
+      cameraLocked = true;
+      userHasOrbited = true;
+      const cx = 0.5 * (minX + maxX);
+      const cz = 0.5 * (minZ + maxZ);
+      desiredTarget.set(cx, BODY_Y, cz);
+      camTarget.set(cx, BODY_Y, cz);
+      const span = Math.hypot(maxX - minX, maxZ - minZ);
+      const d = dist || Math.max(18, span * 1.85);
+      camDist = d; desiredDist = d;
+      const ph = phi || 0.42;
+      camPhi = ph; desiredPhi = ph;
+      camTheta = 0.15;
+      applyCamera();
+      return { cx, cz, span, d };
     },
   };
 
@@ -1627,17 +2472,98 @@
   };
 
   const BEH_RU = {
+    still: "Остановился",
     forward: "Ползет вперед",
+    feeding: "Кормление",
+    reversal: "Откат назад",
+    dead: "Умер от старости",
     reverse: "Откат назад",
     omega_turn: "Омега-разворот",
     dwelling: "Кормление (Dwelling)",
     quiescence: "Покой",
   };
 
+  function fmtInt(n) {
+    return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  }
+
+  function updateMegaCard(sel, st) {
+    const card = document.getElementById("mega-card");
+    const m = sel.mega;
+    if (sel.mode !== "mega5m" || !m || m.error) {
+      card.style.display = "none";
+      return;
+    }
+    card.style.display = "block";
+    document.getElementById("mega-total").textContent = fmtInt(m.neuron_count) + " нейронов";
+    document.getElementById("mg-total").textContent = fmtInt(m.neuron_count);
+    document.getElementById("mg-split").textContent = fmtInt(m.brainstem_neurons) + " + " + fmtInt(m.mega_neurons);
+    document.getElementById("mg-spk").textContent = fmtInt(m.mega_spikes);
+    document.getElementById("mg-actk").textContent = Number(m.mega_active_k || 0).toFixed(2);
+    const L = m.mega_layer_spikes || {};
+    document.getElementById("mg-layers").textContent = fmtInt(L.L1_sensory || 0) + " / " + fmtInt(L.L2_associative || 0) + " / " + fmtInt(L.L3_motor || 0);
+    document.getElementById("mg-syn").textContent = fmtInt(m.mega_synapses || 30000000);
+    document.getElementById("mg-plast").textContent = Number(m.mega_plasticity || 0).toFixed(4);
+    document.getElementById("mg-mem").textContent = Number(m.mega_memory_score || 0).toFixed(3);
+    const ro = m.mega_readout || {};
+    document.getElementById("mg-ro").textContent = Number(ro.forward || 0).toFixed(2) + " / " + Number(ro.reverse || 0).toFixed(2);
+    document.getElementById("mg-ms").textContent = Number(m.mega_step_ms || 0).toFixed(0) + " / " + Number(st.tick_ms || 0).toFixed(0) + " мс";
+    const mem = Math.max(0, Math.min(1, Number(m.mega_memory_score || 0)));
+    document.getElementById("mg-mem-bar").style.width = (mem * 100).toFixed(0) + "%";
+    document.getElementById("mg-mem-num").textContent = mem.toFixed(2);
+  }
+
+  let wormsBarKey = "";
+  function renderWormsBar(st) {
+    const wb = document.getElementById("worms-bar");
+    const worms = st.worms || [];
+    wormOrderIds = worms.map((w) => w.id);
+    const key = worms.map((w) => w.id + "\u0001" + w.name + "\u0001" + (w.mode || "")).join("\u0002");
+    if (key !== wormsBarKey) {
+      wormsBarKey = key;
+      wb.innerHTML = "";
+      for (const w of worms) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.wormId = w.id;
+        b.className = "worm-chip" + (w.mode === "mega5m" ? " mega" : "");
+        b.textContent = w.name;
+        b.title = "Выбрать: " + w.name;
+        // pointerdown fires before any poll tick can matter, and the buttons are no longer recreated every tick
+        b.addEventListener("pointerdown", (ev) => {
+          if (ev.button !== 0) return;
+          ev.preventDefault();
+          selectWorm(b.dataset.wormId, true);
+        });
+        b.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selectWorm(b.dataset.wormId, true); }
+        });
+        wb.appendChild(b);
+      }
+    }
+    const selId = effectiveSelectedId(st);
+    wb.querySelectorAll(".worm-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.wormId === selId);
+    });
+  }
+
   function updateHUD(st) {
-    const sel = st.selected;
+    let sel = st.selected;
     if (!sel) return;
-    document.getElementById("worm-name").textContent = sel.name;
+    const effId = effectiveSelectedId(st);
+    if (effId && sel.id !== effId) {
+      const alt = (st.worms || []).find((w) => w.id === effId);
+      if (alt) sel = alt;
+    }
+    const modeLabel = sel.mode === "mega5m" ? "5M Мега" : (sel.mode === "supermind" ? "LLM Сверхразум" : "302 Био");
+    const modeCls = sel.mode === "mega5m" ? "mega" : (sel.mode === "supermind" ? "sm" : "bio");
+    const wn = document.getElementById("worm-name");
+    wn.textContent = sel.name;
+    const mb = document.createElement("span");
+    mb.className = "mode-badge " + modeCls;
+    mb.textContent = modeLabel + " · " + fmtInt(sel.neuron_count || 302) + " нейронов";
+    wn.appendChild(mb);
+    updateMegaCard(sel, st);
     document.getElementById("trial-badge").textContent = st.environment.active_trial || "свободно";
     document.getElementById("st-beh").textContent = BEH_RU[sel.behavior] || sel.behavior;
     document.getElementById("st-spd").textContent = sel.speed_mm_s.toFixed(2) + " мм/с";
@@ -1645,6 +2571,27 @@
     document.getElementById("st-phar").textContent = sel.pharynx_pump_hz.toFixed(1) + " Гц";
     document.getElementById("st-omega").textContent = String(sel.omega_turn_count);
     document.getElementById("st-chemo").textContent = sel.chemotaxis_index.toFixed(2) + " / " + sel.food_eaten.toFixed(1);
+    document.getElementById("st-sex").textContent = sel.sex_label || "Гермафродит";
+    document.getElementById("st-stage").textContent = (sel.stage_label || "Взрослый") + (sel.molting ? " (линька)" : "") + (sel.mate_contact ? " (спаривание)" : "");
+    document.getElementById("st-neurons").textContent = fmtInt(sel.neuron_count || 302);
+    document.getElementById("st-muscles").textContent = String(sel.muscle_count || 95);
+    document.getElementById("st-eggs").textContent = String(st.eggs_on_agar || 0);
+    document.getElementById("st-len").textContent = Number(sel.body_length_mm || 1).toFixed(2) + " мм";
+    if (st.lifecycle) {
+      lifecycleOn = !!st.lifecycle.enabled;
+      btnLife.textContent = lifecycleOn ? "Жизненный цикл: вкл" : "Жизненный цикл: выкл";
+      btnLife.classList.toggle("active", lifecycleOn);
+      const sg = st.lifecycle.stages || {};
+      const egl = sel.egglaying || {};
+      const rtStr = (st.realtime_ratio != null) ? (Number(st.realtime_ratio).toFixed(2) + "x") : "1.0x";
+      const ageStr = Math.round(sel.age_s || 0) + "с / " + Math.round(sel.lifespan_s || 360) + "с";
+      document.getElementById("life-info").textContent =
+        "Червей: " + st.lifecycle.worm_count + " (гермафродитов " + st.lifecycle.hermaphrodite_count + ", самцов " + st.lifecycle.male_count + ")" +
+        " | Яиц: " + st.lifecycle.eggs_on_agar + " | Вылупилось: " + st.lifecycle.hatched_total + " | Спариваний: " + (st.lifecycle.matings_total || 0) +
+        " | L1: " + (sg.L1 || 0) + ", L2: " + (sg.L2 || 0) + ", L3: " + (sg.L3 || 0) + ", L4: " + (sg.L4 || 0) + ", дауэр: " + (sg.dauer || 0) +
+        " | Возраст: " + ageStr + " | HSN: " + Math.round((egl.hsn_activity || 0) * 100) + "% (в матке: " + Number(egl.eggs_held || 0).toFixed(1) + ")" +
+        " | Скорость: " + rtStr;
+    }
 
     const nm = sel.neuromodulators || {};
     for (const [k, id] of [["dopamine","da"],["serotonin","ser"],["tyramine","tyr"],["octopamine","oct"]]) {
@@ -1662,15 +2609,7 @@
       chips.appendChild(s);
     }
 
-    const wb = document.getElementById("worms-bar");
-    wb.innerHTML = "";
-    for (const w of (st.worms || [])) {
-      const b = document.createElement("button");
-      b.className = "worm-chip" + (w.id === st.selected_id ? " active" : "");
-      b.textContent = w.name;
-      b.onclick = () => postJson("/api/select", { worm_id: w.id });
-      wb.appendChild(b);
-    }
+    renderWormsBar(st);
 
     document.getElementById("train-info").textContent =
       "Опыт: " + (st.experience_count || 0) + " | Шаги: " + (st.training_steps || 0);
@@ -1680,7 +2619,52 @@
 
   let latestSelectedWorm = null;
 
+  const laidEggMesh = new THREE.InstancedMesh(
+    sharedEggGeo,
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfff7e0, emissive: 0x3a2e12, emissiveIntensity: 0.18,
+      roughness: 0.18, clearcoat: 1.0, transparent: true, opacity: 0.62, depthWrite: false,
+    }),
+    512
+  );
+  laidEggMesh.frustumCulled = false;
+  laidEggMesh.count = 0;
+  scene.add(laidEggMesh);
+  const laidEmbryoMesh = new THREE.InstancedMesh(
+    sharedGranuleGeo,
+    new THREE.MeshStandardMaterial({ color: 0xd6c08a, transparent: true, opacity: 0.55, roughness: 0.5 }),
+    512
+  );
+  laidEmbryoMesh.frustumCulled = false;
+  laidEmbryoMesh.count = 0;
+  scene.add(laidEmbryoMesh);
+
+  function syncEggs(st) {
+    const eggs = st.eggs || [];
+    const n = Math.min(512, eggs.length);
+    laidEggMesh.count = n;
+    laidEmbryoMesh.count = n;
+    for (let i = 0; i < n; i++) {
+      const e = eggs[i];
+      tmpPos.set(e.x, 0.16, e.z);
+      tmpQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), e.angle || 0);
+      // Real C. elegans egg: ~50 um long, ~30 um wide oval shell
+      tmpScale.set(0.27, 0.15, 0.16);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+      laidEggMesh.setMatrixAt(i, tmpMat);
+      const pr = e.progress || 0;
+      const es = 0.05 + 0.08 * pr;
+      tmpScale.set(es * 1.6, es, es);
+      tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+      laidEmbryoMesh.setMatrixAt(i, tmpMat);
+    }
+    laidEggMesh.instanceMatrix.needsUpdate = true;
+    laidEmbryoMesh.instanceMatrix.needsUpdate = true;
+  }
+
   function syncScene(st) {
+    syncEggs(st);
+    const malePresent = (st.worms || []).some((w) => w.sex === "male");
     const env = st.environment;
     if (env) {
       foodGrad.visible = !!env.food.active;
@@ -1700,20 +2684,31 @@
         wv = createWormVisual(w.id, w.mode);
         wormVisuals.set(w.id, wv);
       }
-      const isSel = w.id === st.selected_id;
+      const isSel = w.id === effectiveSelectedId(st);
       if (isSel) latestSelectedWorm = w;
       updateWormVisual(wv, w, isSel);
+    }
+    for (const w of (st.worms || [])) {
+      const wv = wormVisuals.get(w.id);
+      if (!wv || !wv.pheromone) continue;
+      const show = malePresent && w.sex !== "male" && (w.stage === "adult" || w.stage === "L4");
+      wv.pheromone.visible = show;
+      if (show && w.spine && w.spine.length) {
+        const mid = w.spine[Math.floor(w.spine.length / 2)];
+        wv.pheromone.position.set(mid[0], 0.012, mid[1]);
+      }
     }
     for (const [id, wv] of wormVisuals.entries()) {
       if (!seen.has(id)) {
         scene.remove(wv.root);
         scene.remove(wv.trailLine);
+        if (wv.pheromone) scene.remove(wv.pheromone);
         wormVisuals.delete(id);
       }
     }
 
     // Update smooth follow camera target to selected worm's focal anatomical region
-    if (latestSelectedWorm && latestSelectedWorm.spine && latestSelectedWorm.spine.length >= 4) {
+    if (!cameraLocked && latestSelectedWorm && latestSelectedWorm.spine && latestSelectedWorm.spine.length >= 4) {
       const pr = CAM_PRESETS[activeCamPreset] || CAM_PRESETS.full;
       const sp = latestSelectedWorm.spine;
       const fr = sampleSpineFrame(sp, pr.uFocus);
@@ -1753,8 +2748,16 @@
   }
 
   // Initial loads: topology + real OpenWorm 3D morphology + chat history
+  async function readyJson(path) {
+    for (;;) {
+      const r = await fetch(path, {cache:"no-store"});
+      const data = await r.json();
+      if (data.status !== "loading") return r.ok ? data : null;
+      await new Promise(resolve => setTimeout(resolve,300));
+    }
+  }
   Promise.all([
-    fetch("/api/topology").then((r) => r.json()).catch(() => null),
+    readyJson("/api/topology").catch(() => null),
     fetch("/static/openworm_anatomy_3d.json").then((r) => r.json()).catch(() => null),
   ]).then(([topo, ow3d]) => {
     topology = topo;
@@ -1762,7 +2765,7 @@
     rebuildResolvedAnatomy();
   });
 
-  fetch("/api/chat/history").then((r) => r.json()).then((d) => {
+  readyJson("/api/chat/history").then((d) => {
     if (d && d.history && d.history.length) {
       for (const h of d.history.slice(-10)) {
         if (h.user) appendMsg("user", "Вы", h.user);
@@ -1777,11 +2780,20 @@
     if (polling) return;
     polling = true;
     try {
-      const r = await fetch("/api/state");
+      const r = await fetch("/api/state", {cache:"no-store",signal:AbortSignal.timeout(3000)});
       const st = await r.json();
+      if (st?.status === "loading" || st?.status === "error") {
+        document.getElementById("st-spd").textContent = st.error || "Загрузка нервной системы…";
+      }
+      if (st && st.ui_version) {
+        if (!window._wmUiVer) window._wmUiVer = st.ui_version;
+        else if (window._wmUiVer !== st.ui_version) { window.location.reload(); return; }
+      }
       if (st && st.ok) {
+        window.__lastState = st;
         updateHUD(st);
         syncScene(st);
+        syncFoodPatches(st.environment);
         if (firstSnap && latestSelectedWorm && latestSelectedWorm.spine) {
           camTarget.copy(desiredTarget);
           const pr = CAM_PRESETS[activeCamPreset] || CAM_PRESETS.full;
@@ -1795,15 +2807,16 @@
           firstSnap = false;
         }
       }
-    } catch (_) {}
+    } catch (e) { window.__lastErr = String(e && e.stack || e); }
     polling = false;
   }
 
   pollState();
-  setInterval(pollState, 110);
+  setInterval(() => { if (!document.hidden) pollState(); }, 40);
 
   function animate() {
     requestAnimationFrame(animate);
+    if (document.hidden) return;
     camTarget.lerp(desiredTarget, 0.12);
     camDist += (desiredDist - camDist) * 0.12;
     camPhi += (desiredPhi - camPhi) * 0.12;
@@ -1811,7 +2824,182 @@
     renderer.render(scene, camera);
   }
   animate();
+
+  // ===== Bacterial food patches: visible and draggable, release on window pointerup/pointercancel =====
+  const foodPatchViews = new Map();
+  let foodDragId = null;
+  let foodDragMoved = false;
+  const foodPatchGroup = new THREE.Group();
+  scene.add(foodPatchGroup);
+
+  function makeFoodPatchView(id) {
+    const g = new THREE.Group();
+    const lawn = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, 2.35),
+      new THREE.MeshBasicMaterial({
+        map: bacterialLawnTex,
+        transparent: true, depthWrite: false
+      })
+    );
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.y = 0.022;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.96, 1.0, 64),
+      new THREE.MeshBasicMaterial({ color: 0xf3e4b8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.026;
+    g.add(lawn);
+    g.add(ring);
+    g.userData.patchId = id;
+    foodPatchGroup.add(g);
+    foodPatchViews.set(id, g);
+    return g;
+  }
+
+  function syncFoodPatches(env) {
+    const patches = (env && env.food_patches) ? env.food_patches : [];
+    const seen = new Set();
+    for (const p of patches) {
+      seen.add(p.id);
+      let g = foodPatchViews.get(p.id);
+      if (!g) g = makeFoodPatchView(p.id);
+      if (foodDragId !== p.id) g.position.set(p.x, 0, p.z);
+      g.scale.set(p.radius, 1, p.radius);
+      g.visible = !!p.active;
+      const isDragging = foodDragId === p.id;
+      g.children[1].material.color.set(isDragging ? 0xfff1b0 : 0xe6d8b0);
+      g.children[1].material.opacity = isDragging ? 0.55 : 0.0;
+    }
+    for (const [id, g] of foodPatchViews) {
+      if (!seen.has(id)) { foodPatchGroup.remove(g); foodPatchViews.delete(id); }
+    }
+    // The legacy single lawn is replaced by the patch views
+    if (patches.length) { foodGrad.visible = false; foodLawn.visible = false; }
+  }
+
+  function agarPointFromEvent(e) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObject(agarMesh);
+    return hits.length ? hits[0].point : null;
+  }
+
+  function patchAtPoint(pt) {
+    const st = window.__lastState;
+    const patches = (st && st.environment && st.environment.food_patches) ? st.environment.food_patches : [];
+    let best = null, bestD = 1e9;
+    for (const p of patches) {
+      const g = foodPatchViews.get(p.id);
+      const px = g ? g.position.x : p.x, pz = g ? g.position.z : p.z;
+      const d = Math.hypot(pt.x - px, pt.z - pz);
+      if (d <= p.radius * 1.05 && d < bestD) { best = p.id; bestD = d; }
+    }
+    return best;
+  }
+
+  renderer.domElement.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.shiftKey) return;
+    const pt = agarPointFromEvent(e);
+    if (!pt) return;
+    const id = patchAtPoint(pt);
+    if (!id) return;
+    foodDragId = id;
+    foodDragMoved = false;
+    dragging = false;
+    ptrActive = false;
+    renderer.domElement.style.cursor = "grabbing";
+    e.preventDefault();
+  }, true);
+
+  window.addEventListener("pointermove", (e) => {
+    if (!foodDragId) return;
+    const pt = agarPointFromEvent(e);
+    if (!pt) return;
+    foodDragMoved = true;
+    const g = foodPatchViews.get(foodDragId);
+    if (g) g.position.set(pt.x, 0, pt.z);
+    const now = performance.now();
+    if (!window.__foodMoveSent || now - window.__foodMoveSent > 60) {
+      window.__foodMoveSent = now;
+      postJson("/api/food_patch", { action: "move", id: foodDragId, x: pt.x, z: pt.z }).catch(() => {});
+    }
+  }, true);
+
+  function releaseFoodDrag(e) {
+    if (!foodDragId) return;
+    const id = foodDragId;
+    foodDragId = null;
+    renderer.domElement.style.cursor = "";
+    let x = null, z = null;
+    const g = foodPatchViews.get(id);
+    if (g) { x = g.position.x; z = g.position.z; }
+    postJson("/api/food_patch", { action: "move", id: id, x: x, z: z }).then(() => pollState()).catch(() => {});
+    window.__foodReleased = { id: id, t: Date.now() };
+  }
+  window.addEventListener("pointerup", releaseFoodDrag, true);
+  window.addEventListener("pointercancel", releaseFoodDrag, true);
+  window.addEventListener("blur", () => releaseFoodDrag(null));
+
+  const addFoodBtn = document.getElementById("btn-add-food");
+  if (addFoodBtn) {
+    addFoodBtn.addEventListener("click", () => {
+      const a = Math.random() * Math.PI * 2;
+      const r = 6 + Math.random() * 16;
+      postJson("/api/food_patch", { action: "add", x: Math.cos(a) * r, z: Math.sin(a) * r }).then(() => pollState()).catch(() => {});
+    });
+  }
+
+  // ===== AI guide =====
+  const guideHistory = [];
+  const guidePanel = document.getElementById("ai-guide");
+  const guideToggle = document.getElementById("ai-guide-toggle");
+  const guideLog = document.getElementById("ai-guide-log");
+  const guideInput = document.getElementById("ai-guide-input");
+  if (guideToggle && guidePanel) {
+    guideToggle.addEventListener("click", () => {
+      guidePanel.classList.toggle("collapsed");
+      guideToggle.textContent = guidePanel.classList.contains("collapsed") ? "ИИ-гид" : "Свернуть";
+    });
+  }
+  function guideAdd(role, text) {
+    if (!guideLog) return null;
+    const div = document.createElement("div");
+    div.className = "guide-msg " + role;
+    div.textContent = text;
+    guideLog.appendChild(div);
+    guideLog.scrollTop = guideLog.scrollHeight;
+    return div;
+  }
+  async function guideAsk(text) {
+    text = (text || "").trim();
+    if (!text) return;
+    guideAdd("user", text);
+    const pending = guideAdd("guide", "Думаю...");
+    try {
+      const r = await postJson("/api/guide", { message: text, history: guideHistory.slice(-6) });
+      const reply = (r && r.reply) ? r.reply : "Гид не ответил.";
+      if (pending) pending.textContent = reply;
+      guideHistory.push({ role: "user", text: text });
+      guideHistory.push({ role: "guide", text: reply });
+      window.__guideLast = { reply: reply, model: r ? r.model : "" };
+    } catch (err) {
+      if (pending) pending.textContent = "Не удалось связаться с гидом.";
+    }
+  }
+  document.querySelectorAll("[data-guide-q]").forEach((b) => {
+    b.addEventListener("click", () => guideAsk(b.getAttribute("data-guide-q")));
+  });
+  const guideSend = document.getElementById("ai-guide-send");
+  if (guideSend) guideSend.addEventListener("click", () => { guideAsk(guideInput.value); guideInput.value = ""; });
+  if (guideInput) guideInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); guideAsk(guideInput.value); guideInput.value = ""; }
+  });
+
 })();
 </script>
+
 </body>
 </html>

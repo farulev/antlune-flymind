@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<title>Antlune FlyMind 3D - Биологический коннектом Drosophila</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="/src/style.css" />
+<link rel="stylesheet" href="/src/arena.css" />
+<style>
+  #panel { width: 310px; max-height: calc(100vh - 20px); overflow-y: auto; }
+  .colony-list { max-height: 145px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+  .colony-item { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 4px 6px; border-radius: 5px; background: rgba(255,255,255,0.04); cursor: pointer; font-size: 11px; border: 1px solid transparent; }
+  .colony-item:hover { background: rgba(255,255,255,0.09); }
+  .colony-item.sel { border-color: #ffb347; background: rgba(255,179,71,0.16); }
+  .colony-right { display: flex; align-items: center; gap: 4px; }
+  .colony-badge { font-size: 9px; padding: 1px 5px; border-radius: 3px; background: rgba(90,200,250,0.18); color: #8fd8ff; text-transform: uppercase; white-space: nowrap; }
+  .colony-badge.pre { background: rgba(163,230,53,0.18); color: #c7f284; }
+  .colony-badge.sentient { background: rgba(192,132,252,0.2); color: #e2b8ff; }
+  .colony-badge.dead { background: rgba(239,68,68,0.22); color: #fca5a5; }
+  .del-btn { background: rgba(239,68,68,0.18) !important; color: #fca5a5 !important; border: 1px solid rgba(239,68,68,0.35) !important; padding: 0 5px !important; font-size: 10px !important; line-height: 16px !important; min-width: 18px !important; }
+  .del-btn:hover { background: rgba(239,68,68,0.4) !important; }
+  .swarm-on { background: #2d7a46 !important; color: #fff !important; }
+  .swarm-off { background: #3b4252 !important; color: #ddd !important; }
+  .grab-on { background: #d97706 !important; color: #fff !important; }
+  .trial-on { background: #0f766e !important; color: #fff !important; border-color: #2dd4bf !important; }
+  .danger-btn { background: rgba(220,38,38,0.22) !important; color: #fecaca !important; border-color: rgba(239,68,68,0.45) !important; }
+  .sel-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 6px 8px; font-size: 11px; line-height: 1.45; margin-top: 6px; }
+  .sel-card b { color: #fde68a; }
+  .exp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 5px; }
+  .exp-grid button { font-size: 11px; padding: 5px 6px; text-align: center; }
+  .exp-metrics { background: rgba(15,23,42,0.55); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 6px 8px; font-size: 11px; line-height: 1.45; margin-top: 6px; }
+  .exp-metrics strong { color: #5eead4; }
+  .hint-bar { font-size: 10px; color: #94a3b8; margin-top: 4px; line-height: 1.35; }
+  .tabs-mini { display: flex; gap: 4px; margin-bottom: 6px; }
+  .tabs-mini button { flex: 1; font-size: 11px; padding: 4px 6px; }
+  .tabs-mini button.active { background: #2563eb; color: #fff; }
+  .sub-pane { display: none; }
+  .sub-pane.active { display: block; }
+  .math-row { display: flex; gap: 4px; margin-top: 6px; }
+  .math-row input { flex: 1; min-width: 0; background: #0e141d; border: 1px solid rgba(255,255,255,0.16); color: #f8fafc; border-radius: 4px; padding: 4px 6px; font-size: 11px; }
+  .aging-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size: 11px; margin-top: 5px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<aside id="brainpanel" hidden>
+  <header><h2 id="bpTitle">Мозг мухи</h2><span class="lr"><i class="l"></i>лево <i class="r"></i>право</span><button id="bpFold" class="fold" title="Скрыть панель мозга (])" aria-expanded="true">&rsaquo;</button></header>
+  <div id="bpBody">
+    <div class="eyes"><figure><canvas id="eyeL" width="168" height="116"></canvas><figcaption>левый глаз</figcaption></figure><figure><canvas id="eyeR" width="168" height="116"></canvas><figcaption>правый глаз</figcaption></figure></div>
+    <div class="note">Что видит каждый глаз (721 омматидий -> зрительная модель FlyVis).</div>
+    <div id="groups"></div>
+  </div>
+  <canvas id="brain"></canvas>
+</aside>
+<div id="loading"><div class="title">Antlune FlyMind 3D</div><div id="status" role="status">Загрузка модели дрозофилы…</div><button id="retry" hidden>Повторить запуск</button></div>
+<aside id="panel">
+  <header>
+    <div class="hrow"><h1>Antlune FlyMind 3D</h1><button id="panelFold" class="fold" title="Скрыть панель ([)" aria-expanded="true">&lsaquo;</button></div>
+    <div class="sub">Коннектом Drosophila (165,122 нейрона) + физика MuJoCo. <a href="/index.html">мозг</a> | <a href="/structures.html">структуры</a></div>
+  </header>
+
+  <section>
+    <div class="row">
+      <button id="play" class="primary">|| Пауза</button>
+      <button id="camZoom" title="Приблизить выбранную муху">Приблизить</button>
+      <button id="camOverview" title="Общий вид арены">Обзор</button>
+    </div>
+    <div class="row">
+      <button id="grabBtn" title="Взять муху мышью и перенести в другое место">Взять муху</button>
+      <button id="swarmBtn" class="swarm-off" title="Коллективное поведение роя (выключение не скрывает мух)">Рой: ВЫКЛ</button>
+    </div>
+    <div class="row">
+      <label>скорость <input id="speed" type="range" min="0.1" max="5" step="0.1" value="1"><span id="speedv">1.00×</span></label>
+    </div>
+    <div class="row">
+      <label title="Вычислять с максимальной доступной скоростью, без привязки к часам"><input type="checkbox" id="unlimited"> Без лимита</label>
+      <label><input type="checkbox" id="follow" checked> следить</label>
+    </div>
+    <div class="row">
+      <label>мозг <select id="brainTier">
+        <option value="bio_138k">Биологический 165K</option>
+        <option value="sentient_1m">Пчелиный 1M (1,000,122 н.)</option>
+        <option value="mega_5m">Мега-мозг 5M (5,000,122 н.)</option>
+        <option value="hybrid_llm">Гибрид + LLM (префронтальная кора)</option>
+        
+      </select></label>
+      <label>моторика <select id="mode"><option value="descending">Нисх. DN</option><option value="connectome">Полный VNC</option></select></label>
+    </div>
+    <div class="row" style="display:none"><label>world <select id="preset"></select></label></div>
+    <div class="stats" id="clock">
+      <div><b id="simt">0.0</b><span>сим. с</span></div>
+      <div title="Сколько секунд симуляции проходит за секунду на ноутбуке"><b id="rt">–</b><span>× реал.</span></div>
+      <div><b id="nfly">0</b><span>живых</span></div>
+      <div><b id="fps">0</b><span>fps</span></div>
+    </div>
+    <div id="backend" class="hint-bar" role="status">Подключение к движку…</div>
+    <div class="hint-bar">Клик по мухе: выбор и приближение. Перетаскивание плошки с едой/водой: перемещение. Кнопка "Взять муху" или Shift+перетаскивание: перенести муху.</div>
+  </section>
+
+  <section>
+    <h2>Мухи и цикл жизни (<span id="colonyCount">0</span>)</h2>
+    <div class="row">
+      <button id="addFly">+ Самец</button>
+      <button id="addFemale">+ Самка</button>
+      <button id="layEgg">+ Яйцо</button>
+    </div>
+    <div class="row">
+      <button id="removeSelected" class="danger-btn">Убрать выбранную</button>
+      <button id="removeAll" class="danger-btn">Убрать всех</button>
+    </div>
+    <div class="row">
+      <button id="refillFood">+ Еда</button>
+      <button id="refillWater">+ Вода</button>
+    </div>
+    <div id="colonyList" class="colony-list"></div>
+    <div id="selectedCard" class="sel-card">Выберите муху кликом на арене или в списке.</div>
+    <div id="flylist" style="display:none"></div>
+    <div id="flies" style="display:none"></div>
+    <div id="selsec" style="display:none"></div>
+    <div id="sel" style="display:none"></div>
+  </section>
+
+  <section>
+    <div class="tabs-mini">
+      <button id="tabBtnExp" class="active">Эксперименты</button>
+      <button id="tabBtnAge">Старение</button>
+      <button id="tabBtnScaf">Помощники</button>
+    </div>
+
+    <div id="paneExp" class="sub-pane active">
+      <div class="row">
+        <label>объект <select id="expTarget">
+          <option value="selected">Выбранная муха</option>
+          <option value="all">Все мухи</option>
+        </select></label>
+      </div>
+      <div class="exp-grid">
+        <button id="trialMazeBtn">Лабиринт</button>
+        <button id="trialLightBtn">Световой стимул</button>
+        <button id="trialSoundBtn">Звуковой сигнал</button>
+        <button id="trialRewardBtn">Награда нектаром</button>
+        <button id="trialDangerBtn">Опасная зона</button>
+        <button id="threat">Угроза сближения</button>
+        <button id="expHungerBtn">Голод / жажда</button>
+        <button id="takeoff">Взлёт (DN)</button>
+        <button id="trialResetBtn" style="grid-column: span 2;">Сбросить испытания</button>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <label>ветер <input id="wind" type="range" min="0" max="30" step="1" value="0"> <span id="windv">0</span> см/с</label>
+        <label>свет <input id="light" type="range" min="0.05" max="1.8" step="0.05" value="1"></label>
+      </div>
+      <div style="margin-top:6px; border-top:1px solid rgba(255,255,255,0.08); padding-top:6px;">
+        <div style="font-size:11px; color:#cbd5e1; margin-bottom:4px;">Оптогенетика нейронов (через коннектом):</div>
+        <select id="neuronGroupSel" style="width:100%; margin-bottom:4px;">
+          <option value="walk">Ходьба вперёд (P9 / DNa)</option>
+          <option value="groom">Груминг (aBN / DNg)</option>
+          <option value="court">Ухаживание (pIP10 / DNp13)</option>
+          <option value="sugar">Рецепторы сахара (GR5a)</option>
+          <option value="smell">Обоняние уксуса (ORN)</option>
+          <option value="proboscis">Хоботок (MN9)</option>
+          <option value="gf">Гигантское волокно (GF)</option>
+        </select>
+        <div class="row">
+          <button id="stimNeuronBtn">Стимулировать</button>
+          <button id="silenceNeuronBtn">Подавить</button>
+          <button id="clearNeuronBtn">Снять</button>
+        </div>
+      </div>
+      <div class="math-row">
+        <input id="mathInput" type="text" placeholder="Задача, напр. 17 * 23" autocomplete="off" />
+        <button id="mathAskBtn">Посчитать</button>
+      </div>
+      <div id="mathAnswer" style="font-size:11px; color:#a7f3d0; margin-top:4px;"></div>
+      <div class="exp-metrics" id="expMetrics">
+        Испытание: <strong id="trialActiveLbl">нет</strong><br/>
+        Состояние: <strong id="expBehavLbl">-</strong> | Путь: <strong id="expDistLbl">0.00 см</strong><br/>
+        Успешные заходы к еде: <strong id="trialSuccLbl">0</strong> | Избегание: <strong id="trialAvoidLbl">0</strong><br/>
+        Размножение: <strong id="reproStatusLbl">нужны самец и самка</strong>
+      </div>
+    </div>
+
+    <div id="paneAge" class="sub-pane">
+      <div class="row">
+        <label>диета <select id="dietSel">
+          <option value="balanced">Баланс (1P:8C)</option>
+          <option value="longevity">Долголетие (1P:16C)</option>
+          <option value="reproduction">Размножение (1P:2C)</option>
+          <option value="restriction">Ограничение (DR)</option>
+        </select></label>
+      </div>
+      <div class="row">
+        <label>темп старения <select id="agingSpeedSel">
+          <option value="1" selected>1x (реал. дни)</option>
+          <option value="1000">1 000x</option>
+          <option value="10000">10 000x</option>
+          <option value="100000">100 000x (опыт)</option>
+        </select></label>
+      </div>
+      <div class="aging-grid">
+        <label><input type="checkbox" id="chkRapa"> Рапамицин</label>
+        <label><input type="checkbox" id="chkResv"> Ресвератрол</label>
+        <label><input type="checkbox" id="chkMetf"> Метформин</label>
+        <button id="resetAgeBtn">Сбросить возраст</button>
+      </div>
+      <div class="exp-metrics" id="agingMetrics">
+        Возраст: <strong id="ageDaysLbl">10.0 дн</strong> | Жизнеспособность: <strong id="vitalityLbl">100%</strong><br/>
+        mTORC1: <strong id="mtorLbl">0.46</strong> | dFOXO: <strong id="foxoLbl">0.54</strong><br/>
+        Аутофагия: <strong id="autoLbl">0.52</strong> | AMPK: <strong id="ampkLbl">0.42</strong>
+      </div>
+      <div class="hint-bar">Биологическое старение (DILPs -> PI3K/Akt/mTORC1 vs AMPK/FOXO/Аутофагия). При достижении 0% жизнеспособности муха умирает от старости естественным образом.</div>
+    </div>
+
+    <div id="paneScaf" class="sub-pane">
+      <div id="scaffolds"></div>
+      <div class="note">Поведенческие скрипты (boutScheduler, avoidance, courtship, femaleRejection, feedingStop) отключены по умолчанию: решения принимает биологический мозг.</div>
+    </div>
+  </section>
+</aside>
+<script type="module" src="/src/arena.js"></script>
+</body>
+</html>

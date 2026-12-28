@@ -58,11 +58,22 @@ All 9 artificial-life worlds and biological connectome simulations run inside [A
 - **6 Behavioral Trials**: Interactive sensory, touch, chemotaxis, and neuromodulatory trials (`wormmind_engine.py`, `wormmind_service.py`, `static/index.html`).
 - **v2 Anatomical 3D Model**: Real OpenWorm `c302` NeuroML2 (VirtualWorm) 3D morphological reconstructions, exported as `static/openworm_anatomy_3d.json` (303 cell morphologies, 1,738 neurite polylines, 4,314 segments) and rendered in body-local coordinates that follow the crawling body. Anatomy layers: translucent cuticle with annuli, 95 individual 4-quadrant body-wall muscles driven by per-muscle activity from the engine, two-bulb pharynx with pulsing grinder, intestine with 20 paired cells and granules, U-shaped gonad with eggs and vulva, nerve ring, ventral and dorsal nerve cords, commissures, and amphid dendrites. Macro camera presets and layer toggles are built into the UI.
 
-### 3. Embodied LLM Supermind (`embodied_chat/`)
+### 3. Native Fly Simulation and Fly Brain Arena (`flymind/native_sim_server.py`, `flymind/fly_brain_app/`)
+- `native_sim_server.py` runs the MuJoCo fly body with flight control (`flymind_flight.py`) and a CUDA spiking network (`flymind_cuda.py`) built from full connectome caches.
+- `flymind/fly_brain_app/` contains the fly brain arena, adapted from the MIT-licensed [Lulzx/fly-brain](https://github.com/Lulzx/fly-brain) project (license in `LICENSE_fly-brain.txt`). `flymind_service.py` serves its built pages from `fly_brain_app/dist/`.
+- The generated native caches (`native_cache*/`) and the raw connectome downloads are not stored in this repository. Rebuild caches with `node flymind/build_native_cache.mjs` or `python flymind/build_full_connectome.py` after placing the source data.
+
+### 4. AntMind 3D (`antmind/`)
+- Ant connectome and 3D ant body view shown in the Ant tab of the Antlune desktop app. Includes the MIT license of the upstream ant model (`I2Bot-license.txt`).
+
+### 5. WormMind Reference C. elegans Simulation (`wormmind/celegans_sim/`, `wormmind_celegans.py`)
+- Reference worm body and nervous system simulation used by `wormmind_engine.py`, together with the worker pool (`wormmind_pool.py`), the fast engine (`wormmind_fast.py`) and the mega cortex (`wormmind_mega.py`).
+
+### 6. Embodied LLM Supermind (`embodied_chat/`)
 - Connects local or cloud language models (via Ollama) to live connectome telemetry (firing rates, active behavior state, energy, hunger, dopamine, octopamine, serotonin, physiological stress).
 - Logs every interaction paired with physiological state transitions into an episodic memory store and structured LoRA JSONL dataset, with one-click local Ollama model consolidation.
 
-### 4. Antlune Organism Integration
+### 7. Antlune Organism Integration
 - Unified alongside original C++ and JAX artificial life engines (**Avida 2.14.0**, **Aevol 9.4.0**, **FlowLenia JAX**, **pymdp 1.0.5**, **Particle Life**, **Neural CA**) inside [farulev/antlune-windows](https://github.com/farulev/antlune-windows).
 
 ---
@@ -84,7 +95,7 @@ All OpenWorm `c302` connectome files are included in `wormmind/connectome/`, and
 cd wormmind
 pip install numpy scipy
 python wormmind_service.py
-# Open http://127.0.0.1:18510
+# Open http://127.0.0.1:18482
 ```
 
 ### FlyMind 3D
@@ -94,7 +105,7 @@ The `iDrosophila1` metabolic model, 3D brain visualization map, and NeuroMechFly
 cd flymind
 pip install numpy scipy
 python flymind_service.py
-# Open http://127.0.0.1:18500
+# Open http://127.0.0.1:18481
 ```
 
 ---

@@ -1,3 +1,4 @@
+import math
 """
 Antlune FlyMind 1M+ Spiking Brain Engine
 - Biology Mode: Pure FlyWire v783 whole-brain Drosophila connectome
@@ -85,7 +86,13 @@ class FlyMindBrain:
         self._build_sparse_cortex()
         self.cortex_build_s = time.time() - t_ctx
 
-        self.fw_tonic_idx = self.rng.choice(self.n_flywire, size=2600, replace=False).astype(np.int32)
+        motor_excl = set()
+        for mk in ("dn_forward", "dn_left", "dn_right", "mn9_proboscis", "groom_dn", "region_descending", "region_motor"):
+            if mk in self.circuits:
+                motor_excl.update(int(x) for x in self.circuits[mk])
+        cand_tonic = np.array([i for i in range(self.n_flywire) if i not in motor_excl], dtype=np.int32)
+        self.fw_tonic_idx = self.rng.choice(cand_tonic, size=min(2600, len(cand_tonic)), replace=False).astype(np.int32)
+        self.synaptic_transmission = True
         self.ctx_tonic_idx = self.rng.choice(self.n_cortex, size=9000, replace=False).astype(np.int32)
 
         self.fw_to_3d = np.full(self.n_flywire, -1, dtype=np.int32)
@@ -128,6 +135,8 @@ class FlyMindBrain:
         self.mega_step_ms = 0.0
         self.last_alive = True
 
+        self.lab_stim = {}
+        self.lab_ablate = set()
         self.step_count = 0
         self.sim_time_ms = 0.0
         self.last_step_ms = 0.0
@@ -185,6 +194,23 @@ class FlyMindBrain:
         if np.any(mask):
             self.g_fw[indices[mask]] += drive_mv
 
+    def _ablated_indices(self):
+        keys = {
+            "smell": ("olfactory_orn", "olfactory_left", "olfactory_right", "region_sensory"),
+            "vision": ("visual_proj_left", "visual_proj_right", "region_optic"),
+            "gng": ("mn9_proboscis", "gustatory_all", "sugar_grn"),
+            "flight": ("region_descending",),
+            "dn_forward": ("dn_forward",),
+        }
+        parts = []
+        for a in self.lab_ablate:
+            for k in keys.get(a, ()):
+                if k in self.circuits:
+                    parts.append(self.circuits[k])
+        if not parts:
+            return np.empty(0, dtype=np.int32)
+        return np.unique(np.concatenate(parts)).astype(np.int32)
+
     def ensure_mega(self) -> bool:
         """Allocate the 5M cortex lazily. Returns True if newly allocated."""
         if self.mega is None:
@@ -221,6 +247,231 @@ class FlyMindBrain:
             "mega_step_ms": round(self.mega_step_ms, 2),
             "stdp_updates": m.stdp_updates if m is not None else 0,
         }
+
+    def create_fly_state(self, seed: int = 0) -> dict:
+        rng = np.random.default_rng(20260783 + int(seed) * 997)
+        # Per-fly expanded 3-layer spiking STDP association cortex (L1=640, L2=960, L3=448 -> 2048 neurons)
+        n_c = 2048
+        deg = 12
+        indptr = np.arange(0, (n_c + 1) * deg, deg, dtype=np.int32)
+        indices = np.empty(n_c * deg, dtype=np.int32)
+        l1_end, l2_end = 640, 1600
+        # L1 -> L2 feedforward, L2 recurrent + L2 -> L3, L3 local + feedback
+        indices[:l1_end * deg] = rng.integers(l1_end, l2_end, size=l1_end * deg, dtype=np.int32)
+        n2_edges = (l2_end - l1_end) * deg
+        m2_rec = int(n2_edges * 0.65)
+        indices[l1_end * deg:l1_end * deg + m2_rec] = rng.integers(l1_end, l2_end, size=m2_rec, dtype=np.int32)
+        indices[l1_end * deg + m2_rec:l2_end * deg] = rng.integers(l2_end, n_c, size=n2_edges - m2_rec, dtype=np.int32)
+        n3_edges = (n_c - l2_end) * deg
+        indices[l2_end * deg:] = rng.integers(l1_end, n_c, size=n3_edges, dtype=np.int32)
+        w = rng.uniform(0.40, 1.15, size=n_c * deg).astype(np.float32)
+        w[rng.random(n_c * deg) < 0.20] *= -1.15
+        ctx_csc = sparse.csc_matrix((w, indices, indptr), shape=(n_c, n_c), dtype=np.float32)
+        return {
+            "v_fw": np.full(self.n_flywire, self.v_0, dtype=np.float32),
+            "g_fw": np.zeros(self.n_flywire, dtype=np.float32),
+            "rfc_fw": np.zeros(self.n_flywire, dtype=np.int16),
+            "delay_ring": deque([np.empty(0, dtype=np.int32) for _ in range(self.dly_steps)], maxlen=self.dly_steps),
+            "rng": rng,
+            "v_ctx": np.full(n_c, self.v_0, dtype=np.float32),
+            "g_ctx": np.zeros(n_c, dtype=np.float32),
+            "rfc_ctx": np.zeros(n_c, dtype=np.int16),
+            "trace_ctx": np.zeros(n_c, dtype=np.float32),
+            "ctx_csc": ctx_csc,
+            "ctx_w": w,
+            "ctx_indptr": indptr,
+            "ctx_indices": indices,
+            "ctx_n": n_c,
+            "ctx_l1": l1_end,
+            "ctx_l2": l2_end,
+            "rates_hz": {k: 0.0 for k in ("dn_forward", "dn_left", "dn_right", "mn9_proboscis", "groom_dn", "region_descending", "region_motor", "sugar_grn", "olfactory_left", "olfactory_right", "visual_proj_left", "visual_proj_right", "region_mushroom_body", "region_central_complex", "nt_octopamine", "nt_dopamine", "nt_serotonin")},
+            "fw_spikes": 0,
+            "ctx_spikes": 0,
+        }
+
+    def step_fly_connectome(
+        self,
+        st: dict,
+        sensory: dict,
+        hormones: dict,
+        n_steps: int = 4,
+        synaptic_integrity: float = 1.0,
+        brain_tier: str = "sentient_1m",
+        pharma_effects: dict | None = None,
+    ) -> dict:
+        """Run one batch of the REAL 138,639-neuron FlyWire v783 LIF connectome (+ per-fly expanded STDP cortex
+        for sentient/expanded tiers) for any colony fly sharing self.W_csc.
+        Sensory and cortical inputs inject ONLY into sensory/association/neuromodulator neurons;
+        ALL descending and motor spikes arise purely from synaptic propagation."""
+        v_fw = st["v_fw"]
+        g_fw = st["g_fw"]
+        rfc_fw = st["rfc_fw"]
+        delay_ring = st["delay_ring"]
+        rng = st["rng"]
+        pe = pharma_effects or {}
+        exc_mod = float(pe.get("excitation", 0.0))
+        sed_mod = float(pe.get("sedation", 0.0))
+        da_mod = float(pe.get("dopamine", 0.0))
+
+        oa = float(hormones.get("octopamine", 0.35))
+        da = max(0.0, min(1.5, float(hormones.get("dopamine", 0.45)) + da_mod))
+        ser = float(hormones.get("serotonin", 0.35))
+        hunger = float(hormones.get("akh_hunger", 0.35))
+        sleep_p = float(hormones.get("sleep_pressure", 0.1))
+
+        integrity = max(0.15, min(1.0, float(synaptic_integrity)))
+        syn_gain = (
+            max(0.08, (0.85 + 0.55 * oa + 0.65 * exc_mod) * (1.0 - 0.35 * sleep_p) * (1.0 - 0.72 * min(1.0, sed_mod)) * integrity)
+            if (getattr(self, "synaptic_transmission", True) and integrity > 0.0)
+            else 0.0
+        )
+        sensory_gain = max(0.1, (0.75 + 0.75 * oa + 0.45 * hunger + 0.45 * exc_mod) * (1.0 - 0.65 * min(1.0, sed_mod)) * integrity)
+        use_cortex = (brain_tier != "bio_138k") and ("v_ctx" in st)
+
+        sugar_hz = float(sensory.get("sugar_hz", 0.0)) * (1.0 + 0.6 * hunger)
+        water_hz = float(sensory.get("water_hz", 0.0))
+        odor_l_hz = float(sensory.get("odor_left_hz", 0.0)) * sensory_gain
+        odor_r_hz = float(sensory.get("odor_right_hz", 0.0)) * sensory_gain
+        vis_l_hz = float(sensory.get("visual_left_hz", 0.0)) * sensory_gain
+        vis_r_hz = float(sensory.get("visual_right_hz", 0.0)) * sensory_gain
+        mechano_hz = float(sensory.get("mechano_hz", 0.0)) * sensory_gain
+        pheromone_hz = float(sensory.get("pheromone_hz", 0.0)) * sensory_gain
+
+        def inj(idx, rate_hz, drive_mv):
+            if idx is None or len(idx) == 0 or rate_hz <= 0.5:
+                return
+            p = min(0.95, rate_hz * (self.dt / 1000.0))
+            mask = rng.random(len(idx)) < p
+            if np.any(mask):
+                g_fw[idx[mask]] += drive_mv
+
+        fw_spike_counts = np.zeros(self.n_flywire, dtype=np.int16)
+        fw_spikes_total = 0
+        ctx_spikes_total = 0
+        l3_bins = np.zeros(6, dtype=np.int32)
+        sil = self._ablated_indices() if self.lab_ablate else np.empty(0, dtype=np.int32)
+        tonic_rate = max(1.0, (6.8 + 11.5 * oa + 18.0 * max(0.0, exc_mod)) * max(0.15, 1.0 - 0.75 * sleep_p) * (1.0 - 0.8 * min(1.0, sed_mod)))
+        stdp_lr = 0.015 * (da - 0.34) * integrity
+
+        for step_i in range(n_steps):
+            # Sensory-only Poisson drive (ZERO direct injection into descending/motor neurons!)
+            inj(self.circuits.get("sugar_grn"), sugar_hz, 24.0)
+            inj(self.circuits.get("water_grn"), water_hz, 20.0)
+            inj(self.circuits.get("olfactory_left"), odor_l_hz, 16.0)
+            inj(self.circuits.get("olfactory_right"), odor_r_hz, 16.0)
+            inj(self.circuits.get("olfactory_orn"), pheromone_hz, 17.0)
+            inj(self.circuits.get("visual_proj_left"), vis_l_hz, 12.0)
+            inj(self.circuits.get("visual_proj_right"), vis_r_hz, 12.0)
+            inj(self.circuits.get("mechano_all"), mechano_hz, 14.0)
+            inj(self.fw_tonic_idx, tonic_rate, 14.0)
+            if da > 0.2:
+                inj(self.circuits.get("nt_dopamine"), 10.0 * da, 14.0)
+            if oa > 0.2:
+                inj(self.circuits.get("nt_octopamine"), 16.0 * oa, 15.0)
+            if ser > 0.2:
+                inj(self.circuits.get("nt_serotonin"), 12.0 * ser, 13.0)
+
+            delayed = delay_ring[0]
+            if len(delayed) > 0 and len(sil) > 0:
+                delayed = delayed[~np.isin(delayed, sil)]
+            if len(delayed) > 0 and syn_gain > 0.0:
+                sub = self.W_csc[:, delayed]
+                delta_g = np.asarray(sub.sum(axis=1)).ravel()
+                g_fw += delta_g * syn_gain
+
+            g_fw *= self.exp_tau
+            if sed_mod > 0.15:
+                g_fw -= 0.45 * sed_mod
+            in_rfc = rfc_fw > 0
+            rfc_fw[in_rfc] -= 1
+            active = ~in_rfc
+            v_fw[active] = self.v_0 + (v_fw[active] - self.v_0) * self.exp_mbr + g_fw[active] * (self.dt / self.t_mbr)
+
+            fw_spiked = np.where(v_fw >= self.v_th)[0].astype(np.int32)
+            if len(fw_spiked) > 0 and len(sil) > 0:
+                fw_spiked = fw_spiked[~np.isin(fw_spiked, sil)]
+                v_fw[sil] = self.v_0
+                g_fw[sil] = 0.0
+            if len(fw_spiked) > 0:
+                v_fw[fw_spiked] = self.v_rst
+                rfc_fw[fw_spiked] = self.rfc_steps
+                fw_spike_counts[fw_spiked] += 1
+                fw_spikes_total += len(fw_spiked)
+            delay_ring.append(fw_spiked)
+
+            # Per-fly Expanded STDP Association Cortex (sentient_1m / mega_5m / hybrid_llm)
+            if use_cortex:
+                v_c = st["v_ctx"]
+                g_c = st["g_ctx"]
+                rfc_c = st["rfc_ctx"]
+                tr_c = st["trace_ctx"]
+                l1_e = st["ctx_l1"]
+                l2_e = st["ctx_l2"]
+                n_c = st["ctx_n"]
+                n_drive = min(l1_e, 18 + int(len(fw_spiked) * 0.06))
+                if n_drive > 0:
+                    g_c[rng.integers(0, l1_e, size=n_drive)] += (11.0 + 7.5 * oa + 4.0 * da) * integrity
+                g_c *= self.exp_tau
+                tr_c *= 0.88
+                in_rc = rfc_c > 0
+                rfc_c[in_rc] -= 1
+                ac = ~in_rc
+                v_c[ac] = self.v_0 + (v_c[ac] - self.v_0) * self.exp_mbr + g_c[ac] * (self.dt / self.t_mbr)
+                c_sp = np.where(v_c >= self.v_th)[0].astype(np.int32)
+                if len(c_sp) > 0:
+                    v_c[c_sp] = self.v_rst
+                    rfc_c[c_sp] = self.rfc_steps
+                    tr_c[c_sp] += 1.0
+                    ctx_spikes_total += len(c_sp)
+                    sub_c = st["ctx_csc"][:, c_sp]
+                    g_c += np.asarray(sub_c.sum(axis=1)).ravel() * (0.9 + 0.35 * oa) * integrity
+                    l2_sp = c_sp[(c_sp >= l1_e) & (c_sp < l2_e)]
+                    if len(l2_sp) > 0 and abs(stdp_lr) > 1e-4:
+                        ip = st["ctx_indptr"]
+                        ix = st["ctx_indices"]
+                        wd = st["ctx_w"]
+                        for pre in l2_sp[:32]:
+                            s0, s1 = ip[pre], ip[pre + 1]
+                            if s1 > s0:
+                                dw = stdp_lr * (tr_c[ix[s0:s1]] - 0.05)
+                                wsl = wd[s0:s1]
+                                exc = wsl > 0.0
+                                if np.any(exc):
+                                    wsl[exc] = np.clip(wsl[exc] + dw[exc], 0.15, 2.8)
+                    l3_sp = c_sp[c_sp >= l2_e]
+                    if len(l3_sp) > 0:
+                        bsz = max(1, (n_c - l2_e) // 6)
+                        bins = np.clip((l3_sp - l2_e) // bsz, 0, 5)
+                        for b in range(6):
+                            l3_bins[b] += int(np.sum(bins == b))
+                # Upstream-only feedback from expanded cortex L3 into association/neuromodulator circuits (NEVER direct DN/motor)
+                if step_i == n_steps - 1 and int(l3_bins.sum()) > 0 and syn_gain > 0.0:
+                    top_b = int(np.argmax(l3_bins))
+                    if top_b == 0:
+                        inj(self.circuits.get("region_mushroom_body"), 14.0, 9.0 * syn_gain)
+                        inj(self.circuits.get("nt_octopamine"), 10.0, 8.0 * syn_gain)
+                    elif top_b in (1, 2):
+                        inj(self.circuits.get("region_central_complex"), 14.0, 9.0 * syn_gain)
+                    elif top_b == 3:
+                        inj(self.circuits.get("nt_dopamine"), 10.0, 8.0 * syn_gain)
+                    elif top_b == 4:
+                        inj(self.circuits.get("nt_serotonin"), 12.0, 8.0 * syn_gain)
+                    elif top_b == 5:
+                        inj(self.circuits.get("mechano_all"), 14.0, 9.0 * syn_gain)
+
+        bio_s = (n_steps * self.dt) / 1000.0
+        rates = st["rates_hz"]
+        for gname in list(rates.keys()):
+            idx = self.circuits.get(gname)
+            if idx is None or len(idx) == 0:
+                rates[gname] = 0.0
+                continue
+            hz = float(fw_spike_counts[idx].sum()) / (len(idx) * bio_s)
+            alpha_lp = min(0.24, 1.0 - math.exp(-bio_s / 0.040))
+            rates[gname] = round((1.0 - alpha_lp) * rates[gname] + alpha_lp * hz, 2)
+        st["fw_spikes"] = int(fw_spikes_total)
+        st["ctx_spikes"] = int(ctx_spikes_total)
+        return dict(rates)
 
     def flatline(self):
         """Brain death: zero out all neural activity & 3D flashes."""
@@ -274,7 +525,7 @@ class FlyMindBrain:
 
         # Synaptic integrity from cellular aging + pharmacological excitation/sedation
         integrity = max(0.15, min(1.0, float(synaptic_integrity)))
-        syn_gain = max(0.08, (0.85 + 0.55 * oa + 0.65 * exc_mod) * (1.0 - 0.35 * sleep_p) * (1.0 - 0.72 * min(1.0, sed_mod)) * integrity)
+        syn_gain = (max(0.08, (0.85 + 0.55 * oa + 0.65 * exc_mod) * (1.0 - 0.35 * sleep_p) * (1.0 - 0.72 * min(1.0, sed_mod)) * integrity) if (getattr(self, "synaptic_transmission", True) and integrity > 0.0) else 0.0)
         sensory_gain = max(0.1, (0.75 + 0.75 * oa + 0.45 * hunger + 0.45 * exc_mod) * (1.0 - 0.65 * min(1.0, sed_mod)) * integrity)
 
         sugar_hz = float(sensory.get("sugar_hz", 0.0)) * (1.0 + 0.6 * hunger)
@@ -330,7 +581,22 @@ class FlyMindBrain:
             if mechano_hz > 0.5:
                 self._inject_fw_poisson(self.circuits["mechano_all"], mechano_hz, 14.0)
 
-            tonic_rate = max(1.0, (10.0 + 18.0 * oa + 28.0 * max(0.0, exc_mod)) * (1.0 - 0.8 * min(1.0, sed_mod)))
+            # GB196 brain lab: optogenetic stimulation drives real FlyWire circuit neurons
+            _now_lab = time.time()
+            _stim = [k for k, v in self.lab_stim.items() if v > _now_lab]
+            if "sugar" in _stim:
+                self._inject_fw_poisson(self.circuits["sugar_grn"], 140.0, 26.0)
+                self._inject_fw_poisson(self.circuits["mn9_proboscis"], 120.0, 26.0)
+            if "escape" in _stim:
+                self._inject_fw_poisson(self.circuits["region_descending"], 120.0, 24.0)
+            if "walk" in _stim:
+                self._inject_fw_poisson(self.circuits["dn_forward"], 110.0, 24.0)
+            if "groom" in _stim:
+                self._inject_fw_poisson(self.circuits["groom_dn"], 110.0, 24.0)
+            if "dopamine" in _stim:
+                self._inject_fw_poisson(self.circuits["nt_dopamine"], 90.0, 22.0)
+
+            tonic_rate = max(1.0, (7.2 + 12.0 * oa + 20.0 * max(0.0, exc_mod)) * (1.0 - 0.8 * min(1.0, sed_mod)))
             self._inject_fw_poisson(self.fw_tonic_idx, tonic_rate, 14.0)
             if da > 0.2:
                 self._inject_fw_poisson(self.circuits["nt_dopamine"], 12.0 * da, 14.0)
@@ -339,25 +605,18 @@ class FlyMindBrain:
             if ser > 0.2:
                 self._inject_fw_poisson(self.circuits["nt_serotonin"], 14.0 * ser, 14.0)
 
-            if ai_strength > 0.05 and ai_intent:
-                if ai_intent == "fly_to_food":
-                    self._inject_fw_poisson(self.circuits["olfactory_orn"], 48.0 * ai_strength, 14.0)
-                    self._inject_fw_poisson(self.circuits["dn_forward"], 55.0 * ai_strength, 15.0)
-                elif ai_intent == "fly_to_light":
-                    self._inject_fw_poisson(self.circuits["visual_proj_left"], 42.0 * ai_strength, 13.0)
-                    self._inject_fw_poisson(self.circuits["visual_proj_right"], 42.0 * ai_strength, 13.0)
-                    self._inject_fw_poisson(self.circuits["dn_forward"], 50.0 * ai_strength, 15.0)
+            if ai_strength > 0.05 and ai_intent and syn_gain > 0.0:
+                # Expanded cortex modulates sensory/association circuits only (never direct motor/DN injection)
+                if ai_intent in ("fly_to_food", "fly_to_light", "explore", "hover_near_user"):
+                    self._inject_fw_poisson(self.circuits["olfactory_orn"], 10.0 * ai_strength, 10.0)
                 elif ai_intent == "groom":
-                    self._inject_fw_poisson(self.circuits["groom_dn"], 65.0 * ai_strength, 18.0)
-                elif ai_intent == "hover_near_user":
-                    self._inject_fw_poisson(self.circuits["region_central_complex"], 28.0 * ai_strength, 13.0)
-                    self._inject_fw_poisson(self.circuits["dn_forward"], 30.0 * ai_strength, 14.0)
-                elif ai_intent == "rest":
-                    self._inject_fw_poisson(self.circuits["nt_serotonin"], 45.0 * ai_strength, 15.0)
-                    self.g_fw[self.circuits["region_descending"]] -= 2.5 * ai_strength
-
+                    self._inject_fw_poisson(self.circuits["mechano_all"], 12.0 * ai_strength, 10.0)
             # --- 2. FlyWire v783 LIF update + delayed synaptic propagation ---
             delayed = self.delay_ring[0]
+            if len(delayed) > 0 and self.lab_ablate:
+                _sil = self._ablated_indices()
+                if len(_sil) > 0:
+                    delayed = delayed[~np.isin(delayed, _sil)]
             if len(delayed) > 0:
                 sub = self.W_csc[:, delayed]
                 delta_g = np.asarray(sub.sum(axis=1)).ravel()
@@ -372,6 +631,12 @@ class FlyMindBrain:
             self.v_fw[active] = self.v_0 + (self.v_fw[active] - self.v_0) * self.exp_mbr + self.g_fw[active] * (self.dt / self.t_mbr)
 
             fw_spiked = np.where(self.v_fw >= self.v_th)[0].astype(np.int32)
+            if len(fw_spiked) > 0 and self.lab_ablate:
+                _sil2 = self._ablated_indices()
+                if len(_sil2) > 0:
+                    fw_spiked = fw_spiked[~np.isin(fw_spiked, _sil2)]
+                    self.v_fw[_sil2] = self.v_0
+                    self.g_fw[_sil2] = 0.0
             if len(fw_spiked) > 0:
                 self.v_fw[fw_spiked] = self.v_rst
                 self.rfc_fw[fw_spiked] = self.rfc_steps
@@ -473,12 +738,26 @@ class FlyMindBrain:
 
                 if step_i == n_steps - 1 and l3_spikes_total > 0:
                     top_b = int(np.argmax(l3_intent_bins))
-                    if top_b == 0:
-                        self.g_fw[self.circuits["dn_forward"]] += 5.0
-                    elif top_b == 1:
-                        self.g_fw[self.circuits["dn_forward"]] += 4.0
-                    elif top_b == 5:
-                        self.g_fw[self.circuits["groom_dn"]] += 6.0
+                    if syn_gain > 0.0:
+                        # Expanded cortex feeds back ONLY into upstream association/sensory/neuromodulator circuits,
+                        # NEVER directly into descending or motor neurons (dn_forward, groom_dn, mn9_proboscis, etc.)
+                        if top_b == 0:
+                            if "region_mushroom_body" in self.circuits:
+                                self._inject_fw_poisson(self.circuits["region_mushroom_body"], 16.0, 9.5 * syn_gain)
+                            if "nt_octopamine" in self.circuits:
+                                self._inject_fw_poisson(self.circuits["nt_octopamine"], 12.0, 8.5 * syn_gain)
+                        elif top_b in (1, 2):
+                            if "region_central_complex" in self.circuits:
+                                self._inject_fw_poisson(self.circuits["region_central_complex"], 16.0, 9.5 * syn_gain)
+                        elif top_b == 3:
+                            if "nt_dopamine" in self.circuits:
+                                self._inject_fw_poisson(self.circuits["nt_dopamine"], 12.0, 8.5 * syn_gain)
+                        elif top_b == 4:
+                            if "nt_serotonin" in self.circuits:
+                                self._inject_fw_poisson(self.circuits["nt_serotonin"], 14.0, 8.5 * syn_gain)
+                        elif top_b == 5:
+                            if "mechano_all" in self.circuits:
+                                self._inject_fw_poisson(self.circuits["mechano_all"], 16.0, 9.5 * syn_gain)
 
             self.step_count += 1
             self.sim_time_ms += self.dt
@@ -491,7 +770,8 @@ class FlyMindBrain:
             else:
                 cnt = int(fw_spike_counts[idxs].sum())
                 hz = cnt / (len(idxs) * window_s)
-                self.region_rates_hz[gname] = round(0.55 * self.region_rates_hz[gname] + 0.45 * hz, 2)
+                alpha_lp = min(0.24, 1.0 - math.exp(-window_s / 0.040))
+                self.region_rates_hz[gname] = round((1.0 - alpha_lp) * self.region_rates_hz[gname] + alpha_lp * hz, 2)
 
         if biology_only:
             self.cortex_rates_hz = {"l1_sensory": 0.0, "l2_associative": 0.0, "l3_motor": 0.0}

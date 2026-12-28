@@ -12,6 +12,7 @@ Implements:
   short-term synaptic depression (habituation), and RIS/ALA quiescence
 - Online reward-modulated synaptic plasticity (continual learning) persisted on disk
 """
+import json
 import math
 import os
 import time
@@ -21,6 +22,28 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from wormmind_connectome import CElegansConnectome
+from wormmind_mega import WormMegaCortex, N_MEGA, N_TOTAL
+from wormmind_celegans import ReferenceDish, ReferenceWorm, SCALE as REF_SCALE
+from wormmind_pool import WormWorkerPool, RemoteReferenceWorm
+
+MODE_LABELS = {"bio": "302 Био", "mega5m": "5M Мега", "supermind": "LLM Сверхразум"}
+MODE_NEURONS = {"bio": 302, "mega5m": N_TOTAL, "supermind": 302}
+
+# Developmental stages (Witvliet et al., Nature 2021): body scale and active neuron counts
+STAGES = ("L1", "L2", "L3", "L4", "dauer", "adult")
+STAGE_LENGTH = {"L1": 0.25, "L2": 0.38, "L3": 0.55, "L4": 0.78, "dauer": 0.48, "adult": 1.0}
+STAGE_RADIUS = {"L1": 0.30, "L2": 0.42, "L3": 0.58, "L4": 0.80, "dauer": 0.55, "adult": 1.0}
+STAGE_NEURONS_HERM = {"L1": 222, "L2": 255, "L3": 280, "L4": 298, "dauer": 280, "adult": 302}
+STAGE_NEURONS_MALE = {"L1": 222, "L2": 255, "L3": 288, "L4": 365, "dauer": 288, "adult": 385}
+STAGE_RU = {"L1": "Личинка L1", "L2": "Личинка L2", "L3": "Личинка L3", "L4": "Личинка L4", "dauer": "Дауэр", "adult": "Взрослый"}
+SEX_RU = {"hermaphrodite": "Гермафродит", "male": "Самец"}
+NEXT_STAGE = {"L1": "L2", "L2": "L3", "L3": "L4", "L4": "adult"}
+# Accelerated stage durations in simulation seconds (real: L1 ~12 h, L2 ~8 h, L3 ~8 h, L4 ~10 h)
+STAGE_DURATION_S = {"L1": 45.0, "L2": 38.0, "L3": 38.0, "L4": 45.0}
+MOLT_LETHARGUS_S = 2.5
+EGG_HATCH_S = 30.0
+MAX_WORMS = None
+MAX_EGGS = None
 
 
 def clamp(v: float, lo: float, hi: float) -> float:
@@ -53,17 +76,68 @@ class AgarEnvironment:
         # Active trial label for UI
         self.active_trial = "free"
 
+        # Visible, draggable bacterial patches (кормушки). The first one mirrors food_pos.
+        self.food_patches = [{
+            "id": "food-1", "x": float(self.food_pos[0]), "z": float(self.food_pos[1]),
+            "radius": self.food_radius, "active": True, "density": 1.0,
+        }]
+        self.next_patch_idx = 2
+        self.patches_dirty = True
+
+    def sync_primary_patch(self):
+        if self.food_patches:
+            p0 = self.food_patches[0]
+            p0["x"] = float(self.food_pos[0])
+            p0["z"] = float(self.food_pos[1])
+            p0["active"] = bool(self.food_active)
+            self.patches_dirty = True
+
     def food_concentration(self, x: float, z: float) -> Tuple[float, bool]:
-        if not self.food_active:
-            return 0.0, False
-        dx = x - float(self.food_pos[0])
-        dz = z - float(self.food_pos[1])
-        d2 = dx * dx + dz * dz
-        d = math.sqrt(d2)
-        # Long-range volatile olfactory odor gradient + dense bacterial lawn
-        odor = self.food_strength * math.exp(-d2 / (2.0 * 24.0 * 24.0))
-        on_lawn = d < self.food_radius
+        odor = 0.0
+        on_lawn = False
+        for p in self.food_patches:
+            if not p.get("active", True):
+                continue
+            dx = x - float(p["x"])
+            dz = z - float(p["z"])
+            d2 = dx * dx + dz * dz
+            odor = max(odor, self.food_strength * math.exp(-d2 / (2.0 * 24.0 * 24.0)))
+            if math.sqrt(d2) < float(p["radius"]):
+                on_lawn = True
         return odor, on_lawn
+
+    def patch_action(self, action: str, pid=None, x=None, z=None) -> dict:
+        lim = self.radius - 3.0
+        if action == "add":
+            if len(self.food_patches) >= 8:
+                return {"ok": False, "error": "limit"}
+            px = clamp(float(x if x is not None else 0.0), -lim, lim)
+            pz = clamp(float(z if z is not None else 0.0), -lim, lim)
+            pid = f"food-{self.next_patch_idx}"
+            self.next_patch_idx += 1
+            self.food_patches.append({"id": pid, "x": px, "z": pz, "radius": 7.0, "active": True, "density": 1.0})
+        elif action == "move":
+            for p in self.food_patches:
+                if p["id"] == pid:
+                    if x is not None:
+                        p["x"] = clamp(float(x), -lim, lim)
+                    if z is not None:
+                        p["z"] = clamp(float(z), -lim, lim)
+                    if p is self.food_patches[0]:
+                        self.food_pos = np.array([p["x"], p["z"]], dtype=np.float32)
+        elif action == "remove":
+            if len(self.food_patches) > 1:
+                self.food_patches = [p for p in self.food_patches if p["id"] != pid]
+                p0 = self.food_patches[0]
+                self.food_pos = np.array([p0["x"], p0["z"]], dtype=np.float32)
+        self.patches_dirty = True
+        return {"ok": True, "patches": self.patches_dict()}
+
+    def patches_dict(self) -> list:
+        return [{
+            "id": p["id"], "x": round(float(p["x"]), 2), "z": round(float(p["z"]), 2),
+            "radius": float(p["radius"]), "active": bool(p.get("active", True)),
+        } for p in self.food_patches]
 
     def toxin_concentration(self, x: float, z: float) -> float:
         if not self.toxin_active:
@@ -83,6 +157,7 @@ class AgarEnvironment:
         return {
             "radius": self.radius,
             "active_trial": self.active_trial,
+            "food_patches": self.patches_dict(),
             "food": {
                 "active": self.food_active,
                 "x": round(float(self.food_pos[0]), 2),
@@ -123,10 +198,35 @@ class WormSpecimen:
         start_x: float = -10.0,
         start_z: float = 4.0,
         start_heading: float = 0.2,
+        sex: str = "hermaphrodite",
+        stage: str = "adult",
     ):
+        self.sex = sex if sex in SEX_RU else "hermaphrodite"
+        self.stage = stage if stage in STAGES else "adult"
+        self.stage_age_s = 0.0
+        self.molt_timer = 0.0
+        self.starved_s = 0.0
+        self.egg_timer = float(np.random.uniform(4.0, 10.0))
+        self.eggs_laid = 0
+        self.mated_recently_s = 0.0
+        self.mate_target = None
+        self.mate_contact = False
+        self.mating_progress = 0.0
+        self.pheromone_level = 0.0
+        self.mating_drive = 0.0
+        self.mating_scan_phase = 0.0
+        self.born_from_egg = False
+        self.ref = None
+        self.dead = False
+        self.dead_s = 0.0
+        self.adult_age_s = 0.0
+        self.lifespan_s = float(np.random.uniform(420.0, 600.0))
+        self.vigor = 1.0
+        self.senescent = False
+        self.laid_final_egg = False
         self.worm_id = worm_id
         self.name = name
-        self.mode = mode  # "bio" or "supermind"
+        self.mode = mode  # "bio", "mega5m" or "supermind"
         self.c = connectome
 
         # Graded membrane potentials V in [-1.5, 1.5], resting ~ 0.0
@@ -181,8 +281,17 @@ class WormSpecimen:
         self.supermind_arousal = 0.0
         self.supermind_reward = 0.0
 
+        # 5M Mega tier: real 5,000,000-neuron spiking cortex coupled to the 302 c302 brainstem
+        self.mega = None
+        self.mega_error = ""
+        self.mega_prev_readout = {"forward": 0.0, "reverse": 0.0, "steer": 0.0}
+        self.mega_sensory_prev = {"touch_ant": 0.0, "touch_post": 0.0}
+        if self.mode == "mega5m":
+            self._ensure_mega()
+
         # Articulated 28-segment spine in horizontal agar plane (x, z)
-        self.ds = self.BODY_LENGTH / self.N_SEGMENTS
+        self.body_length = self.BODY_LENGTH * STAGE_LENGTH[self.stage]
+        self.ds = self.body_length / self.N_SEGMENTS
         self.head_x = start_x
         self.head_z = start_z
         self.heading = start_heading
@@ -209,6 +318,54 @@ class WormSpecimen:
             norm = np.sum(np.abs(w)) + 1e-6
             self.seg_muscle_w[i] = w / norm
 
+    @property
+    def length_scale(self) -> float:
+        return STAGE_LENGTH[self.stage]
+
+    @property
+    def radius_scale(self) -> float:
+        rs = STAGE_RADIUS[self.stage]
+        if self.sex == "male":
+            rs *= 0.84  # adult males are slimmer than hermaphrodites
+        return rs
+
+    @property
+    def bio_neuron_count(self) -> int:
+        table = STAGE_NEURONS_MALE if self.sex == "male" else STAGE_NEURONS_HERM
+        return table[self.stage]
+
+    @property
+    def muscle_count(self) -> int:
+        if self.sex == "male" and self.stage in ("L4", "adult"):
+            return 135  # 95 body-wall + 40 male-specific tail / mating muscles
+        if self.sex == "male" and self.stage == "L3":
+            return 110
+        return 95
+
+    def set_stage(self, stage: str):
+        if stage not in STAGES:
+            return
+        self.stage = stage
+        self.stage_age_s = 0.0
+        self.body_length = self.BODY_LENGTH * STAGE_LENGTH[stage]
+        self.ds = self.body_length / self.N_SEGMENTS
+        self._rebuild_spine_from_head(self.head_x, self.head_z, self.heading)
+
+    def _ensure_mega(self):
+        if self.mega is None:
+            try:
+                self.mega = WormMegaCortex(seed=3025000302 + abs(hash(self.worm_id)) % 100000)
+                pass
+            except MemoryError:
+                self.mega = None
+                self.mega_error = "Недостаточно памяти для 5M коры"
+
+    @property
+    def neuron_count(self) -> int:
+        if self.mode == "mega5m":
+            return N_MEGA + self.bio_neuron_count
+        return int(self.bio_neuron_count)
+
     def add_event(self, text: str):
         self.events.append({"t": round(self.age_s, 1), "text": text})
 
@@ -224,6 +381,11 @@ class WormSpecimen:
             self.nodes[i + 1, 1] = self.nodes[i, 1] + math.sin(ang) * self.ds
 
     def trigger_touch(self, location: str, habituation_mode: bool = False):
+        if self.ref is not None and not self.dead:
+            if location == "nose":
+                self.ref.poke_ant_s = 0.08 * (self.std_anterior if habituation_mode else 1.0)
+            else:
+                self.ref.poke_post_s = 0.08
         if location == "nose":
             strength = self.std_anterior
             self.touch_pulse_ant = max(self.touch_pulse_ant, 1.45 * strength)
@@ -362,6 +524,16 @@ class WormSpecimen:
                 u = float(self.c.positions[idx, 0])
                 I_ext[idx] += -0.65 * math.sin(self.wave_phase + u * 2.0 * math.pi / self.wavelength_L)
 
+        # 2b. Descending 5M cortex readout biases command and steering interneurons
+        if self.mode == "mega5m" and self.mega is not None:
+            ro = self.mega_prev_readout
+            I_ext[g["forward_cmd"]] += 0.55 * float(ro["forward"])
+            I_ext[g["reverse_cmd"]] += 0.60 * float(ro["reverse"])
+            steer_names = ["SMBVL", "SMBVR", "SMDDL", "SMDDR", "RMDVL", "RMDVR", "RMDDL", "RMDDR"]
+            st_idx = self.c.idx_list(steer_names) if hasattr(self.c, "idx_list") else []
+            if len(st_idx):
+                I_ext[st_idx] += 0.35 * float(ro["steer"])
+
         # 3. Integrate 302-neuron graded-potential + gap-junction differential equations (2 substeps)
         sub_dt = dt * 0.5
         tau_m = 0.085
@@ -390,6 +562,41 @@ class WormSpecimen:
 
         self.supermind_arousal *= math.exp(-dt * 0.25)
         self.supermind_reward *= math.exp(-dt * 0.20)
+
+        # 4b. 5M Mega: ascending sensory drive from real c302 sensory neurons into the cortex
+        if self.mode == "mega5m":
+            if self.mega is None and not self.mega_error:
+                self._ensure_mega()
+            if self.mega is not None:
+                chemo_act = float(np.mean(self.S[g["chemo_attract"]]))
+                noci_act = float(np.mean(self.S[g["nociceptor"]]))
+                ta_act = float(np.mean(self.S[g["touch_anterior"]]))
+                tp_act = float(np.mean(self.S[g["touch_posterior"]]))
+                th_act = float(np.mean(self.S[g["thermo"]])) if env.thermal_active else 0.0
+                lat = clamp(odor_lat * 6.0, -0.5, 0.5)
+                sensory = {
+                    "odor_left": clamp(odor_left * (0.6 + 0.8 * chemo_act) + max(0.0, lat), 0.0, 1.5),
+                    "odor_right": clamp(odor_right * (0.6 + 0.8 * chemo_act) + max(0.0, -lat), 0.0, 1.5),
+                    "odor_rise": clamp(d_odor_dt * 6.0, 0.0, 1.2),
+                    "odor_fall": clamp(-d_odor_dt * 6.0, 0.0, 1.2),
+                    "nociception": clamp(max(noci_drive, noci_act - 0.45) , 0.0, 1.5),
+                    "touch_ant": clamp(max(self.touch_pulse_ant, ta_act - 0.55), 0.0, 1.5),
+                    "touch_post": clamp(max(self.touch_pulse_post, tp_act - 0.55), 0.0, 1.5),
+                    "thermo": clamp(th_act, 0.0, 1.0),
+                    "food_contact": 1.0 if on_lawn else 0.0,
+                    "brainstem_activity": float(np.mean(self.S)),
+                }
+                neuromod = {
+                    "dopamine": self.dopamine,
+                    "serotonin": self.serotonin,
+                    "octopamine": self.octopamine,
+                    "tyramine": self.tyramine,
+                }
+                reward_signal = (0.9 if on_lawn else 0.0) + clamp(d_odor_dt * 3.0, 0.0, 0.4)
+                aversion_signal = clamp(1.1 * max(toxin, toxin_ahead) + 0.5 * self.touch_pulse_ant + 0.35 * wall_touch, 0.0, 1.5)
+                if env.food_active and not on_lawn and d_odor_dt < -0.012:
+                    aversion_signal += clamp(-d_odor_dt * 2.0, 0.0, 0.3)
+                self.mega_prev_readout = dict(self.mega.step(sensory, neuromod, reward_signal, aversion_signal, dt))
 
         # 5. Decode command circuit state -> authentic C. elegans behavioral transitions
         fwd_act = float(np.mean(self.S[g["forward_cmd"]]))
@@ -448,6 +655,8 @@ class WormSpecimen:
 
         # Pharyngeal pumping frequency (real C. elegans: ~0.4 Hz off food, 2.5-4.0 Hz on bacterial lawn)
         target_pump_hz = (2.6 + 1.2 * self.serotonin) if on_lawn else (0.35 + 0.3 * float(np.mean(self.pharynx)))
+        if self.stage == "dauer":
+            target_pump_hz = 0.0  # dauer pharynx is sealed and does not pump
         if self.behavior == "quiescence":
             target_pump_hz = 0.05
         self.pharynx_pump_hz += (target_pump_hz - self.pharynx_pump_hz) * min(1.0, dt * 3.0)
@@ -467,6 +676,16 @@ class WormSpecimen:
             boost = 0.45 * self.touch_pulse_post + 0.25 * self.octopamine
             freq = clamp((0.72 + boost) * slowing, 0.28, 1.35)
 
+        if self.stage == "L1":
+            freq *= 1.45  # small larvae wiggle faster and more nimbly
+        elif self.stage == "L2":
+            freq *= 1.28
+        elif self.stage == "L3":
+            freq *= 1.14
+        if self.stage == "dauer":
+            freq *= 1.10
+        if self.molt_timer > 0.0:
+            freq = 0.04  # lethargus: brief quiescence during molting
         self.frequency_hz = freq
         self.wavelength_L = 0.78 if on_lawn else 0.88
 
@@ -485,17 +704,29 @@ class WormSpecimen:
                 to_center = math.atan2(-hz, -hx)
                 diff = math.atan2(math.sin(to_center - self.heading), math.cos(to_center - self.heading))
                 target_steer += clamp(diff * 0.25, -0.25, 0.25)
+        if self.mode == "mega5m" and self.mega is not None and self.behavior in ("forward", "feeding"):
+            target_steer += clamp(0.14 * float(self.mega_prev_readout["steer"]), -0.14, 0.14)
+        if self.sex == "male" and self.mate_target is not None and self.stage in ("L4", "adult", "dauer"):
+            tx, tz = self.mate_target
+            desired = math.atan2(tz - hz, tx - hx)
+            diff = math.atan2(math.sin(desired - self.heading), math.cos(desired - self.heading))
+            # CEM cephalic and ray neurons drive chemotaxis toward hermaphrodite ascaroside pheromone
+            target_steer += clamp(diff * 0.42, -0.32, 0.32)
+        if self.sex == "male" and self.mate_contact:
+            # Tail-first scanning: male presses ventral tail fan against the mate and sweeps backward
+            self.mating_scan_phase += dt * 3.2
+            target_steer += 0.10 * math.sin(self.mating_scan_phase)
         self.steer_bias += (target_steer - self.steer_bias) * min(1.0, dt * 3.5)
 
         # Combine real 95-muscle NMJ differential + proprioceptive traveling wave
         muscle_curv = self.seg_muscle_w @ self.muscles  # (28,)
-        k_wave = 2.0 * math.pi / (self.wavelength_L * self.BODY_LENGTH)
+        k_wave = 2.0 * math.pi / (self.wavelength_L * self.body_length)
         amp_base = 0.08 if self.behavior == "quiescence" else 0.44
 
         target_kappa = np.zeros(self.N_SEGMENTS, dtype=np.float32)
         for i in range(self.N_SEGMENTS):
             s = i * self.ds
-            u = s / self.BODY_LENGTH
+            u = s / self.body_length
             # Taper amplitude slightly at very tip of head and tail
             envelope = 0.72 + 0.38 * math.sin(math.pi * clamp(u, 0.05, 0.95))
             wave = amp_base * envelope * math.sin(self.wave_phase - k_wave * s)
@@ -647,6 +878,25 @@ class WormSpecimen:
             "id": self.worm_id,
             "name": self.name,
             "mode": self.mode,
+            "mode_label": MODE_LABELS.get(self.mode, self.mode),
+            "neuron_count": self.neuron_count,
+            "bio_neuron_count": self.bio_neuron_count,
+            "sex": self.sex,
+            "sex_label": SEX_RU[self.sex],
+            "stage": self.stage,
+            "stage_label": STAGE_RU[self.stage],
+            "length_scale": round(self.length_scale, 3),
+            "radius_scale": round(self.radius_scale, 3),
+            "body_length_mm": round(self.body_length / 10.0, 3),
+            "muscle_count": self.muscle_count,
+            "molting": self.molt_timer > 0.0,
+            "eggs_laid": self.eggs_laid,
+            "mate_contact": bool(self.mate_contact),
+            "pheromone_level": round(float(getattr(self, "pheromone_level", 0.0)), 3),
+            "mating_drive": round(float(getattr(self, "mating_drive", 0.0)), 3),
+            "mating_progress": round(float(getattr(self, "mating_progress", 0.0)), 2),
+            "egglaying": self.ref.egglaying_readout() if getattr(self, "ref", None) is not None else {},
+            "mated": self.mated_recently_s > 0.0,
             "behavior": self.behavior,
             "head": [round(self.head_x, 2), round(self.head_z, 2)],
             "heading": round(self.heading, 3),
@@ -661,6 +911,13 @@ class WormSpecimen:
             "food_eaten": round(self.food_eaten, 2),
             "satiety": round(self.satiety, 3),
             "age_s": round(self.age_s, 1),
+            "dead": bool(self.dead),
+            "senescent": bool(self.senescent),
+            "vigor": round(float(self.vigor), 3),
+            "adult_age_s": round(float(self.adult_age_s), 1),
+            "lifespan_s": round(float(self.lifespan_s), 1),
+            "asleep": bool(getattr(self, "asleep", False)),
+            "physics": "celegans-sim",
             "habituation_sensitivity": round(self.std_anterior, 2),
             "habituation_taps": self.habituation_taps,
             "neuromodulators": {
@@ -674,12 +931,22 @@ class WormSpecimen:
             "trail": list(self.trail),
             "recent_events": list(self.events)[-6:],
             "muscle_rms": round(float(np.sqrt(np.mean(self.muscles ** 2))), 3),
+            "neural_ms": getattr(getattr(self,"ref",None),"snap",{}).get("neural_ms",0.),
             "muscle_activity": [int(round(float(x) * 100.0)) for x in self.muscles],
         }
+        if self.mode == "mega5m":
+            if self.mega is not None:
+                d["mega"] = self.mega.telemetry(max(dt_wall_hint(self), 1e-3))
+            else:
+                d["mega"] = {"error": self.mega_error or "not allocated", "neuron_count": N_TOTAL}
         if include_xray:
             # Quantize 302 neuron activities to 0..100 integers for super-fast JSON transfer
             d["xray_activity"] = [int(round(float(x) * 100.0)) for x in self.S]
         return d
+
+
+def dt_wall_hint(worm) -> float:
+    return getattr(worm, "_last_dt", 0.04)
 
 
 class WormMindWorld:
@@ -693,21 +960,39 @@ class WormMindWorld:
         self.data_dir = data_dir
         os.makedirs(self.data_dir, exist_ok=True)
         self.env = AgarEnvironment(radius=40.0)
+        self.dish = ReferenceDish()
+        self.pool = WormWorkerPool()
+        self.deaths_total = 0
+        self.min_pair_clearance = 99.0
+        self.max_node_jump = 0.0
         self.worms: List[WormSpecimen] = []
+        self.eggs: List[dict] = []
+        self.lifecycle_enabled: bool = True
+        self.lifecycle_speed: float = 1.0
+        self.next_worm_idx = 2
+        self.eggs_laid_total = 0
+        self.hatched_total = 0
+        self.matings_total = 0
         self.selected_id: str = "worm-1"
         self.paused: bool = False
         self.training_steps: int = 0
         self.experience_count: int = 0
         self._load_counts()
 
-        # Spawn primary biological worm + supermind worm option
-        w1 = WormSpecimen("worm-1", "Червь #1 (302 Био)", "bio", self.connectome, start_x=-10.0, start_z=4.0, start_heading=-0.35)
-        self._load_plasticity(w1)
-        self.worms.append(w1)
-
-        # Warm up 15 steps so initial frame already has a natural sinusoidal S-curve!
-        for _ in range(18):
-            w1.step(0.04, self.env)
+        self.realtime_ratio: float = 1.0
+        self._last_save_ts: float = time.time()
+        self.pop_state_path = os.path.join(self.data_dir, "population_state.json")
+        self._rebuild_dish()
+        if not self._load_population():
+            # Default: start with 1 adult biological hermaphrodite (302 neurons)
+            w1 = WormSpecimen("worm-1", "Червь #1 (302 Био)", "bio", self.connectome,
+                              start_x=-6.0, start_z=2.0, start_heading=-0.35,
+                              sex="hermaphrodite", stage="adult")
+            self._load_plasticity(w1)
+            self.worms.append(w1)
+            self._attach_reference(w1, -6.0, 2.0, -0.35)
+            self.selected_id = w1.worm_id
+            self.save_population()
 
     def _load_counts(self):
         exp_path = os.path.join(self.data_dir, "experience_memory.jsonl")
@@ -744,30 +1029,182 @@ class WormMindWorld:
         with open(meta_path, "w", encoding="utf-8") as f:
             json.dump({"training_steps": self.training_steps, "experience_count": self.experience_count}, f)
 
+    def save_population(self):
+        try:
+            worms_data = []
+            for w in self.worms:
+                if w.dead:
+                    continue
+                uterus = 0.0
+                if getattr(w, "ref", None) is not None:
+                    uterus = float(w.ref.uterus_eggs()) if hasattr(w.ref, 'uterus_eggs') else float(w.ref.sim.egglaying.eggs)
+                worms_data.append({
+                    "id": w.worm_id,
+                    "name": w.name,
+                    "mode": w.mode,
+                    "sex": w.sex,
+                    "stage": w.stage,
+                    "head_x": float(w.head_x),
+                    "head_z": float(w.head_z),
+                    "heading": float(w.heading),
+                    "age_s": float(w.age_s),
+                    "adult_age_s": float(w.adult_age_s),
+                    "lifespan_s": float(w.lifespan_s),
+                    "stage_age_s": float(w.stage_age_s),
+                    "eggs_laid": int(w.eggs_laid),
+                    "mated_recently_s": float(w.mated_recently_s),
+                    "food_eaten": float(w.food_eaten),
+                    "uterus_eggs": uterus,
+                })
+            payload = {
+                "version": 2,
+                "selected_id": self.selected_id,
+                "next_worm_idx": self.next_worm_idx,
+                "lifecycle_enabled": self.lifecycle_enabled,
+                "lifecycle_speed": self.lifecycle_speed,
+                "eggs_laid_total": self.eggs_laid_total,
+                "hatched_total": self.hatched_total,
+                "matings_total": self.matings_total,
+                "deaths_total": self.deaths_total,
+                "worms": worms_data,
+                "eggs": list(self.eggs),
+            }
+            tmp = self.pop_state_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, self.pop_state_path)
+            self._last_save_ts = time.time()
+        except Exception:
+            pass
+
+    def maybe_save_population(self, force: bool = False):
+        if force or (time.time() - getattr(self, "_last_save_ts", 0.0) >= 10.0):
+            self.save_population()
+
+    def _load_population(self) -> bool:
+        if not os.path.exists(self.pop_state_path):
+            return False
+        try:
+            with open(self.pop_state_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            wlist = data.get("worms")
+            if not isinstance(wlist, list) or (len(wlist) == 0 and not data.get("eggs")):
+                return False
+            self.lifecycle_enabled = bool(data.get("lifecycle_enabled", True))
+            self.lifecycle_speed = float(data.get("lifecycle_speed", 1.0))
+            self.next_worm_idx = int(data.get("next_worm_idx", len(wlist) + 1))
+            self.eggs_laid_total = int(data.get("eggs_laid_total", 0))
+            self.hatched_total = int(data.get("hatched_total", 0))
+            self.matings_total = int(data.get("matings_total", 0))
+            self.deaths_total = int(data.get("deaths_total", 0))
+            self.eggs = list(data.get("eggs") or [])
+            self.worms = []
+            self.pool.warm_workers(len(wlist))
+            for item in wlist:
+                wid = str(item.get("id") or f"worm-{self.next_worm_idx}")
+                name = str(item.get("name") or wid)
+                mode = str(item.get("mode") or "bio")
+                if mode not in MODE_LABELS:
+                    mode = "bio"
+                sex = str(item.get("sex") or "hermaphrodite")
+                if sex not in SEX_RU:
+                    sex = "hermaphrodite"
+                stage = str(item.get("stage") or "adult")
+                if stage not in STAGES:
+                    stage = "adult"
+                hx = float(item.get("head_x", -6.0))
+                hz = float(item.get("head_z", 2.0))
+                hd = float(item.get("heading", -0.35))
+                w = WormSpecimen(wid, name, mode, self.connectome,
+                                 start_x=hx, start_z=hz, start_heading=hd,
+                                 sex=sex, stage=stage)
+                w.age_s = float(item.get("age_s", 0.0))
+                w.adult_age_s = float(item.get("adult_age_s", 0.0))
+                if item.get("lifespan_s"):
+                    w.lifespan_s = float(item["lifespan_s"])
+                w.stage_age_s = float(item.get("stage_age_s", 0.0))
+                w.eggs_laid = int(item.get("eggs_laid", 0))
+                w.mated_recently_s = float(item.get("mated_recently_s", 0.0))
+                w.food_eaten = float(item.get("food_eaten", 0.0))
+                if wid == "worm-1":
+                    self._load_plasticity(w)
+                self.worms.append(w)
+                self._attach_reference(w, hx, hz, hd,
+                                       food_eaten=w.food_eaten,
+                                       uterus_eggs=item.get("uterus_eggs"))
+            sel = str(data.get("selected_id") or "")
+            if any(w.worm_id == sel for w in self.worms):
+                self.selected_id = sel
+            elif self.worms:
+                self.selected_id = self.worms[0].worm_id
+            else:
+                self.selected_id = ""
+            return True
+        except Exception:
+            # Never replace an active saved population if a worker fails.
+            raise
+
+    def remove_worm(self, worm_id: Optional[str] = None) -> dict:
+        target_id = worm_id or self.selected_id
+        idx = next((i for i, w in enumerate(self.worms) if w.worm_id == target_id), None)
+        if idx is None:
+            return {"ok": False, "error": "worm not found"}
+        removed = self.worms.pop(idx)
+        self.pool.remove_worm(removed.worm_id)
+        if self.selected_id == removed.worm_id:
+            self.selected_id = self.worms[0].worm_id if self.worms else ""
+        self.save_population()
+        return {"ok": True, "removed_id": removed.worm_id, "selected_id": self.selected_id, "worm_count": len(self.worms)}
+
+
     def get_selected(self) -> Optional[WormSpecimen]:
         for w in self.worms:
             if w.worm_id == self.selected_id:
                 return w
         return self.worms[0] if self.worms else None
 
-    def spawn_worm(self, mode: str = "bio") -> WormSpecimen:
-        idx = len(self.worms) + 1
+    def spawn_worm(self, mode: str = "bio", sex: str = "hermaphrodite", stage: str = "adult",
+                   x: Optional[float] = None, z: Optional[float] = None, select: bool = True) -> WormSpecimen:
+        idx = self.next_worm_idx
+        self.next_worm_idx += 1
         wid = f"worm-{idx}"
-        label = f"Червь #{idx} (Сверхразум)" if mode == "supermind" else f"Червь #{idx} (302 Био)"
+        if mode not in MODE_LABELS:
+            mode = "bio"
+        sex = sex if sex in SEX_RU else "hermaphrodite"
+        stage = stage if stage in STAGES else "adult"
+        parts = [MODE_LABELS[mode]]
+        if sex == "male":
+            parts.append("Самец")
+        if stage != "adult":
+            parts.append(stage if stage != "dauer" else "Дауэр")
+        label = f"Червь #{idx} (" + ", ".join(parts) + ")"
         ang = float(np.random.uniform(0.0, 2.0 * math.pi))
         r = float(np.random.uniform(4.0, 14.0))
-        w = WormSpecimen(wid, label, mode, self.connectome, start_x=math.cos(ang) * r, start_z=math.sin(ang) * r, start_heading=ang + 1.2)
-        for _ in range(15):
-            w.step(0.04, self.env)
+        sx = math.cos(ang) * r if x is None else float(x)
+        sz = math.sin(ang) * r if z is None else float(z)
+        w = WormSpecimen(wid, label, mode, self.connectome, start_x=sx, start_z=sz, start_heading=ang + 1.2, sex=sex, stage=stage)
         self.worms.append(w)
-        self.selected_id = wid
+        sx, sz = self._free_spawn_position(sx, sz, w)
+        self._attach_reference(w, sx, sz, ang + 1.2)
+        if select:
+            self.selected_id = wid
+        self.save_population()
         return w
 
     def step_all(self, dt: float):
         if self.paused:
             return
-        for w in self.worms:
-            w.step(dt, self.env)
+        t0 = time.perf_counter()
+        self._update_pheromone_fields()
+        self._reference_step_all(dt)
+        if self.lifecycle_enabled:
+            self._lifecycle_step(dt * self.lifecycle_speed)
+        else:
+            self._mating_contacts(dt)
+        elapsed_s = max(1e-6, time.perf_counter() - t0)
+        self.last_tick_ms = elapsed_s * 1000.0
+        self.tick_count = getattr(self, "tick_count", 0) + 1
+        self.maybe_save_population()
 
     def run_trial(self, trial: str, x: Optional[float] = None, z: Optional[float] = None) -> dict:
         w = self.get_selected()
@@ -787,6 +1224,7 @@ class WormMindWorld:
                 fx = clamp(w.head_x + math.cos(ang) * 18.0, -24.0, 24.0)
                 fz = clamp(w.head_z + math.sin(ang) * 18.0, -24.0, 24.0)
                 self.env.food_pos = np.array([fx, fz], dtype=np.float32)
+            self.env.sync_primary_patch()
             w.add_event("Испытание Хемотаксис: капля бактерий E. coli OP50 нанесена на агар.")
             return {"ok": True, "trial": "chemotaxis", "note": "Капля E. coli размещена на агаре."}
 
@@ -807,6 +1245,7 @@ class WormMindWorld:
             tx = clamp(w.head_x + math.cos(w.heading) * 6.5, -26.0, 26.0)
             tz = clamp(w.head_z + math.sin(w.heading) * 6.5, -26.0, 26.0)
             self.env.toxin_pos = np.array([tx, tz], dtype=np.float32)
+            self.env.patches_dirty = True
             w.add_event("Испытание Токсин: осмотический барьер перед головой (активация ASH).")
             return {"ok": True, "trial": "toxin", "note": "Осмотический барьер поставлен перед червем."}
 
@@ -837,10 +1276,188 @@ class WormMindWorld:
             self.env.thermal_active = False
             w.std_anterior = 1.0
             w.habituation_taps = 0
+            self.env.food_patches = self.env.food_patches[:1]
+            self.env.sync_primary_patch()
             w.add_event("Среда агара сброшена к стандартным условиям.")
             return {"ok": True, "trial": "reset", "note": "Среда сброшена."}
 
         return {"ok": False, "error": f"Unknown trial: {trial}"}
+
+    # ------------------------------------------------------------------
+    # Sex-specific behavior and live life cycle
+    # ------------------------------------------------------------------
+    def _hermaphrodites(self):
+        return [w for w in self.worms if w.sex == "hermaphrodite"]
+
+    def _update_pheromone_fields(self):
+        """Compute local hermaphrodite ascaroside pheromone at each male's nose for sensory neurons."""
+        herms = [h for h in self._hermaphrodites() if not h.dead and h.stage in ("L4", "adult")]
+        for w in self.worms:
+            w.mate_target = None
+            if w.ref is not None:
+                w.ref.set_reproductive_state(w.sex, w.stage, w.mated_recently_s > 0.0)
+            if w.sex != "male" or w.dead or w.stage not in ("L4", "adult") or not herms:
+                w.pheromone_level = 0.0
+                if w.ref is not None:
+                    w.ref.pheromone_level = 0.0
+                continue
+            # Gaussian pheromone plume around each adult/L4 hermaphrodite (length scale ~18 scene units = 1.8 mm)
+            p_sum = 0.0
+            for h in herms:
+                mid = h.nodes[len(h.nodes) // 2]
+                d2 = (float(mid[0]) - w.head_x) ** 2 + (float(mid[1]) - w.head_z) ** 2
+                p_sum += math.exp(-d2 / (2.0 * 18.0 * 18.0))
+            p_val = min(1.0, p_sum)
+            w.pheromone_level = p_val
+            if w.ref is not None:
+                w.ref.pheromone_level = p_val
+
+    def _mating_contacts(self, dt: float):
+        """Neural mating: physical contact feeds posterior sensory neurons; sperm transfer requires sustained neural drive."""
+        herms = [h for h in self._hermaphrodites() if not h.dead and h.stage in ("L4", "adult")]
+        for h in herms:
+            if h.mated_recently_s > 0.0:
+                h.mated_recently_s = max(0.0, h.mated_recently_s - dt)
+        for m in self.worms:
+            if m.mated_recently_s > 0.0:
+                m.mated_recently_s = max(0.0, m.mated_recently_s - dt)
+            if m.sex != "male" or m.dead or m.stage not in ("L4", "adult"):
+                m.mate_contact = False
+                m.mating_progress = 0.0
+                m.mating_drive = 0.0
+                if m.ref is not None:
+                    m.ref.tail_mate_contact = 0.0
+                continue
+            tail = m.nodes[-1]
+            head = m.nodes[0]
+            contact_herm = None
+            for h in herms:
+                d_tail = float(np.min(np.hypot(h.nodes[:, 0] - tail[0], h.nodes[:, 1] - tail[1])))
+                d_head = float(np.min(np.hypot(h.nodes[:, 0] - head[0], h.nodes[:, 1] - head[1])))
+                if min(d_tail, d_head) < 1.5:
+                    contact_herm = h
+                    break
+            m.mate_contact = contact_herm is not None
+            if m.ref is not None:
+                m.ref.tail_mate_contact = 1.0 if contact_herm is not None else 0.0
+                m.mating_drive = m.ref.mating_neural_drive()
+            else:
+                m.mating_drive = 0.0
+            if contact_herm is not None and m.mated_recently_s <= 0.0:
+                # Sperm transfer emerges when male neural mating circuit sustains drive and hermaphrodite is receptive
+                if m.mating_drive >= 0.42 and contact_herm.speed_mm_s < 0.35:
+                    m.mating_progress += dt * (0.6 + m.mating_drive)
+                else:
+                    m.mating_progress = max(0.0, m.mating_progress - 0.3 * dt)
+                if m.mating_progress >= 2.5:
+                    m.mating_progress = 0.0
+                    self.matings_total += 1
+                    m.mated_recently_s = 60.0
+                    contact_herm.mated_recently_s = 120.0
+                    m.add_event("Нейронный контур спаривания: контакт, поиск вульвы и передача спермы.")
+                    contact_herm.add_event("Спаривание с самцом: перекрестное оплодотворение (~50% самцов в потомстве).")
+                    self.save_population()
+            else:
+                m.mating_progress = max(0.0, m.mating_progress - 0.5 * dt)
+
+    def _lifecycle_step(self, dt: float):
+        self._mating_contacts(dt)
+        changed = False
+        # 1. Neural egg-laying from celegans-sim (HSNL/R + VC01-05 + serotonin + pharyngeal food intake)
+        for w in list(self.worms):
+            if w.dead or w.sex != "hermaphrodite" or w.stage != "adult" or w.ref is None:
+                continue
+            laid_now = w.ref.consume_laid_eggs()
+            if laid_now > 0:
+                vulva = w.nodes[len(w.nodes) // 2]
+                male_prob = 0.5 if w.mated_recently_s > 0.0 else 0.002
+                for _ in range(laid_now):
+                    self.eggs.append({
+                        "id": f"egg-{self.eggs_laid_total + 1}",
+                        "x": float(vulva[0]) + float(np.random.uniform(-0.25, 0.25)),
+                        "z": float(vulva[1]) + float(np.random.uniform(-0.25, 0.25)),
+                        "age_s": 0.0,
+                        "sex": "male" if np.random.random() < male_prob else "hermaphrodite",
+                        "mode": w.mode if w.mode != "mega5m" else "bio",
+                        "angle": float(np.random.uniform(0.0, math.pi)),
+                    })
+                    self.eggs_laid_total += 1
+                    w.eggs_laid += 1
+                w.add_event("Нейроны HSN/VC активировали вульву: отложено яйцо на агар.")
+                changed = True
+
+        # 2. Egg incubation and hatching into brain-controlled L1 larvae (no artificial population cap)
+        remaining = []
+        for e in self.eggs:
+            e["age_s"] += dt
+            if e["age_s"] >= EGG_HATCH_S:
+                larva = self.spawn_worm(e["mode"], sex=e["sex"], stage="L1", x=e["x"], z=e["z"], select=False)
+                larva.born_from_egg = True
+                larva.heading = e["angle"]
+                larva.add_event("Вылупление из яйца: личинка L1 с собственным мозгом.")
+                self.hatched_total += 1
+                changed = True
+            else:
+                remaining.append(e)
+        self.eggs = remaining
+
+        # 3. Growth, molting, dauer entry (under prolonged starvation) and exit
+        for w in self.worms:
+            if w.dead:
+                continue
+            _, on_lawn = self.env.food_concentration(w.head_x, w.head_z)
+            fed = on_lawn and self.env.food_active
+            if w.molt_timer > 0.0:
+                w.molt_timer = max(0.0, w.molt_timer - dt)
+                continue
+            if w.stage == "dauer":
+                if fed:
+                    w.set_stage("L4")
+                    w.molt_timer = MOLT_LETHARGUS_S
+                    w.add_event("Выход из дауэра: линька в L4 при появлении пищи.")
+                    changed = True
+                continue
+            if w.stage == "adult":
+                continue
+            if fed:
+                w.starved_s = 0.0
+                w.stage_age_s += dt
+            else:
+                w.starved_s += dt
+                w.stage_age_s += dt * 0.25
+            if w.stage in ("L1", "L2") and w.starved_s > 150.0:
+                w.set_stage("dauer")
+                w.molt_timer = MOLT_LETHARGUS_S
+                w.add_event("Голодание: переход в устойчивую стадию дауэр.")
+                changed = True
+                continue
+            if w.stage_age_s >= STAGE_DURATION_S.get(w.stage, 1e9):
+                nxt = NEXT_STAGE[w.stage]
+                w.set_stage(nxt)
+                w.molt_timer = MOLT_LETHARGUS_S
+                w.add_event(f"Линька: переход в стадию {STAGE_RU[nxt]} ({w.bio_neuron_count} нейронов).")
+                changed = True
+        if changed:
+            self.save_population()
+
+    def lifecycle_summary(self) -> dict:
+        stages = {}
+        for w in self.worms:
+            stages[w.stage] = stages.get(w.stage, 0) + 1
+        return {
+            "enabled": self.lifecycle_enabled,
+            "speed": self.lifecycle_speed,
+            "eggs_on_agar": len(self.eggs),
+            "eggs_laid_total": self.eggs_laid_total,
+            "hatched_total": self.hatched_total,
+            "matings_total": self.matings_total,
+            "worm_count": len(self.worms),
+            "male_count": sum(1 for w in self.worms if w.sex == "male"),
+            "hermaphrodite_count": sum(1 for w in self.worms if w.sex == "hermaphrodite"),
+            "stages": stages,
+            "max_worms": MAX_WORMS,
+            "max_eggs": MAX_EGGS,
+        }
 
     def xray_topology(self) -> dict:
         """Static 302-neuron anatomical coordinates and roles sent once to the 3D client."""
@@ -858,12 +1475,27 @@ class WormMindWorld:
             "ok": True,
             "paused": self.paused,
             "connectome": self.connectome.summary(),
-            "neuron_count": self.connectome.n_neurons,
+            "neuron_count": sel.neuron_count if sel else self.connectome.n_neurons,
+            "brainstem_neuron_count": self.connectome.n_neurons,
+            "mode": sel.mode if sel else "bio",
+            "tick_ms": round(getattr(self, "last_tick_ms", 0.0), 2),
+            "tick_count": getattr(self, "tick_count", 0),
             "muscle_count": self.connectome.n_muscles,
             "selected_id": self.selected_id,
             "selected": sel_dict,
             "worms": [w.to_state_dict(include_xray=(w.worm_id == self.selected_id)) for w in self.worms],
             "environment": self.env.to_dict(),
+            "eggs": [{"id": e["id"], "x": round(e["x"], 2), "z": round(e["z"], 2), "age_s": round(e["age_s"], 1),
+                      "progress": round(min(1.0, e["age_s"] / EGG_HATCH_S), 3), "sex": e["sex"], "angle": round(e["angle"], 3)} for e in self.eggs],
+            "lifecycle": self.lifecycle_summary(),
+            "eggs_on_agar": len(self.eggs),
+            "deaths_total": self.deaths_total,
+            "physics_engine": "celegans-sim (YesterdaysLemon, MIT)",
+            "realtime_ratio": round(float(getattr(self, "realtime_ratio", 1.0)), 2),
+            "brain_control": "302-neuron connectome (HSN/VC egg-laying, AWA/ASK/ASE pheromone chemotaxis, RIS sleep, pharyngeal pumping)",
+            "limitations": "Both sexes currently run on the 302-neuron hermaphrodite connectome (the 83 male-specific tail/CEM neurons are coupled through shared sensory/motor pathways).",
+            "max_node_jump": round(float(self.max_node_jump), 4),
+            "min_pair_clearance": round(float(self.min_pair_clearance), 4),
             "experience_count": self.experience_count,
             "training_steps": self.training_steps,
             # Top-level convenience mirrors for easy API inspection
@@ -876,4 +1508,303 @@ class WormMindWorld:
             "age_s": sel_dict.get("age_s", 0.0),
             "neuromodulators": sel_dict.get("neuromodulators", {}),
             "active_top_neurons": sel_dict.get("active_top_neurons", []),
+            "mega": sel_dict.get("mega"),
         }
+
+
+    # ------------------------------------------------------------------
+    # celegans-sim reference physics
+    # ------------------------------------------------------------------
+    def _rebuild_dish(self):
+        toxin = None
+        if self.env.toxin_active:
+            toxin = (float(self.env.toxin_pos[0]), float(self.env.toxin_pos[1]))
+        self.dish.rebuild(self.env.food_patches, toxin)
+        self.pool.rebuild_dish(self.env.food_patches, toxin)
+        self.env.patches_dirty = False
+
+    def _attach_reference(self, w: WormSpecimen, nose_x: float, nose_z: float, facing: float,
+                          food_eaten=None, uterus_eggs=None):
+        seed = abs(hash(w.worm_id)) % 100000 + 11
+        w.ref = RemoteReferenceWorm(
+            self.pool, w.worm_id, seed, nose_x, nose_z, facing,
+            sex=w.sex, stage=w.stage, food_eaten=food_eaten, uterus_eggs=uterus_eggs,
+        )
+        w.N_NODES = len(w.ref.nodes_scene())
+        self._sync_worm(w, 0.0)
+
+    def _sync_worm(self, w: WormSpecimen, dt: float):
+        ref = w.ref
+        snap = ref.snap
+        nodes = ref.nodes_scene().copy()
+        target_ls = w.length_scale
+        cur = getattr(w, "display_scale", None)
+        if cur is None:
+            cur = target_ls
+        elif dt > 0.0:
+            # grow smoothly across molts so the displayed body never jumps
+            cur += (target_ls - cur) * min(1.0, dt / 1.5)
+        w.display_scale = cur
+        ls = cur
+        if ls != 1.0:
+            c = nodes.mean(axis=0)
+            nodes = c + (nodes - c) * ls
+        w.nodes = nodes
+        w.head_x = float(nodes[0, 0])
+        w.head_z = float(nodes[0, 1])
+        v = nodes[0] - nodes[1]
+        w.heading = math.atan2(float(v[1]), float(v[0]))
+        # Solver arrays follow anatomy, the inspector follows c302 label order.
+        if not hasattr(self, "_neuron_order"):
+            import re
+            from worm.dataset import load
+            anatomy = load()
+            ni = {re.sub(r"0(?=[1-9]$)", "", k):i for i,k in enumerate(anatomy.names)}
+            mi = {k[1].lower()+"BWM"+k[2]+str(int(k[3:])):i
+                  for i,k in enumerate(anatomy.muscle_names)}
+            if set(ni)!=set(w.c.neuron_names) or set(mi)!=set(w.c.muscle_names):
+                raise ValueError("Incompatible neuron/muscle names")
+            self._neuron_order = np.array([ni[k] for k in w.c.neuron_names])
+            self._muscle_order = np.array([mi[k] for k in w.c.muscle_names])
+        act = snap["act"][self._neuron_order]
+        w.V = snap["voltage_mv"][self._neuron_order] / 1000.
+        if act.shape[0] == w.S.shape[0]:
+            w.S = np.clip(act, 0.0, 1.0)
+        tens = snap["tens"][self._muscle_order]
+        if tens.shape[0] == w.muscles.shape[0]:
+            mx = float(np.max(np.abs(tens))) + 1e-6
+            w.muscles = tens / mx
+        w.dopamine = clamp(float(snap.get("dopamine", 0.2)), 0.0, 1.0)
+        w.serotonin = clamp(float(snap.get("serotonin", 0.2)), 0.0, 1.0)
+        w.octopamine = clamp(float(snap.get("octopamine", 0.15)), 0.0, 1.0)
+        w.pharynx_pump_hz = float(snap.get("pharynx_hz", 0.0))
+        if dt > 0.0:
+            w.pharynx_pump_phase = (w.pharynx_pump_phase + 2.0 * math.pi * w.pharynx_pump_hz * dt) % (2.0 * math.pi)
+        w.asleep = bool(snap.get("asleep", False))
+        w.food_eaten = float(snap.get("food_eaten", 0.0))
+        w.satiety = clamp(0.25 + 0.08 * w.food_eaten, 0.05, 1.0)
+        w.speed_mm_s = float(snap.get("path_speed", snap.get("speed", 0.0)))
+        w.reversal_count = int(snap.get("reversal_events", 0))
+        w.omega_turn_count = int(snap.get("omega_events", 0))
+        food_here = float(snap.get("food_at_head", 0.0))
+        d = snap.get("direction", "forward")
+        head_k = float(snap.get("head_k", 0.0))
+        if w.dead:
+            w.behavior = "dead"
+        elif w.asleep:
+            w.behavior = "quiescence"
+        elif head_k > 9.0:
+            w.behavior = "omega_turn"
+        elif d == "backward":
+            w.behavior = "reverse"
+        elif d == "still":
+            w.behavior = "still"
+        elif food_here > 0.25:
+            w.behavior = "dwelling"
+        else:
+            w.behavior = "forward"
+        _, on_lawn = self.env.food_concentration(w.head_x, w.head_z)
+        if self.env.food_patches:
+            d_food = min(math.hypot(w.head_x - float(p["x"]), w.head_z - float(p["z"])) for p in self.env.food_patches)
+            w.chemotaxis_samples.append(clamp(1.0 - d_food / 28.0, -1.0, 1.0))
+            w.chemotaxis_index = float(np.mean(w.chemotaxis_samples))
+        if dt > 0.0:
+            w._trail_accum += dt
+            if w._trail_accum >= 0.14:
+                w._trail_accum = 0.0
+                mid = nodes[len(nodes) // 2]
+                w.trail.append([round(float(mid[0]), 2), round(float(mid[1]), 2)])
+
+    def _body_radius(self, w: WormSpecimen) -> float:
+        return 0.40 * w.radius_scale
+
+    def _free_spawn_position(self, sx: float, sz: float, newcomer: WormSpecimen):
+        # Keep the whole new body away from existing bodies.
+        for attempt in range(60):
+            ok = True
+            for o in self.worms:
+                if o is newcomer or o.ref is None:
+                    continue
+                d = float(np.min(np.hypot(o.nodes[:, 0] - sx, o.nodes[:, 1] - sz)))
+                if d < 10.0 * newcomer.length_scale + 2.0:
+                    # nose distance alone is not enough, check full body below
+                    pass
+                dd = np.hypot(o.nodes[:, 0] - sx, o.nodes[:, 1] - sz)
+                if float(dd.min()) < 11.0:
+                    ok = False
+                    break
+            if ok and math.hypot(sx, sz) < self.env.radius - 12.0:
+                return sx, sz
+            ang = float(np.random.uniform(0.0, 2.0 * math.pi))
+            r = float(np.random.uniform(2.0, self.env.radius - 14.0))
+            sx = math.cos(ang) * r
+            sz = math.sin(ang) * r
+        return sx, sz
+
+    def _worm_contacts(self):
+        worms = [w for w in self.worms if w.ref is not None]
+        for w in worms:
+            w.ref.pending_contact[:] = 0.0
+        min_clear = 99.0
+        for i in range(len(worms)):
+            a = worms[i]
+            for j in range(i + 1, len(worms)):
+                b = worms[j]
+                ra = self._body_radius(a)
+                rb = self._body_radius(b)
+                want = ra + rb
+                A = a.nodes
+                B = b.nodes
+                diff = A[:, None, :] - B[None, :, :]
+                dist = np.sqrt((diff ** 2).sum(axis=2))
+                md = float(dist.min())
+                min_clear = min(min_clear, md - want)
+                # soft zone starts a little before touch
+                zone = want + 0.25
+                hit = dist < zone
+                if not np.any(hit):
+                    continue
+                # map displayed nodes back to physics nodes (same index)
+                fa = np.zeros_like(a.ref.pending_contact)
+                fb = np.zeros_like(b.ref.pending_contact)
+                ii, jj = np.nonzero(hit)
+                for ia, ib in zip(ii, jj):
+                    d = float(dist[ia, ib])
+                    if d < 1e-6:
+                        dirv = np.array([1.0, 0.0])
+                        d = 1e-6
+                    else:
+                        dirv = diff[ia, ib] / d
+                    pen = zone - d
+                    # stronger once actually overlapping
+                    k = 9.0 if d < want else 3.0
+                    f = k * pen
+                    fa[ia] += dirv * f
+                    fb[ib] -= dirv * f
+                a.ref.pending_contact += fa
+                b.ref.pending_contact += fb
+        self.min_pair_clearance = min_clear
+
+    def _separate_overlaps(self):
+        # Positional safety net: if bodies still overlap, translate them apart rigidly
+        # by a small capped amount so no node ever jumps.
+        worms = [w for w in self.worms if w.ref is not None]
+        for _ in range(2):
+            for i in range(len(worms)):
+                a = worms[i]
+                for j in range(i + 1, len(worms)):
+                    b = worms[j]
+                    want = self._body_radius(a) + self._body_radius(b)
+                    diff = a.nodes[:, None, :] - b.nodes[None, :, :]
+                    dist = np.sqrt((diff ** 2).sum(axis=2))
+                    ia, ib = np.unravel_index(int(np.argmin(dist)), dist.shape)
+                    d = float(dist[ia, ib])
+                    if d >= want:
+                        continue
+                    if d < 1e-6:
+                        dirv = np.array([1.0, 0.0])
+                    else:
+                        dirv = (a.nodes[ia] - b.nodes[ib]) / d
+                    push = min(0.5 * (want - d) + 0.01, 0.12)
+                    a.ref.translate(float(dirv[0]) * push, float(dirv[1]) * push)
+                    b.ref.translate(-float(dirv[0]) * push, -float(dirv[1]) * push)
+                    self._sync_worm(a, 0.0)
+                    self._sync_worm(b, 0.0)
+
+    def _aging_step(self, w: WormSpecimen, dt: float):
+        if w.dead:
+            w.dead_s += dt
+            return
+        if w.stage == "adult":
+            w.adult_age_s += dt
+        frac = w.adult_age_s / max(1.0, w.lifespan_s)
+        if frac > 0.6:
+            w.senescent = True
+            w.vigor = max(0.18, 1.0 - 0.82 * (frac - 0.6) / 0.4)
+            if not getattr(w, "_sen_logged", False):
+                w._sen_logged = True
+                w.add_event("Старение: мышцы слабеют, движение постепенно замедляется.")
+        else:
+            w.vigor = 1.0
+        stage_vigor = {"L1": 0.9, "L2": 0.95}.get(w.stage, 1.0)
+        if w.ref is not None:
+            w.ref.vigor = w.vigor * stage_vigor
+            if w.molt_timer > 0.0:
+                w.ref.vigor *= 0.15
+        if w.stage == "adult" and frac >= 1.0:
+            w.dead = True
+            w.dead_s = 0.0
+            self.deaths_total += 1
+            w.add_event("Естественная смерть от старости.")
+            self.save_population()
+
+    def _reference_step_all(self, dt: float):
+        if self.env.patches_dirty:
+            self._rebuild_dish()
+        self._worm_contacts()
+        inputs = {}
+        for w in self.worms:
+            if w.ref is None:
+                continue
+            w.age_s += dt
+            if w.dead:
+                continue
+            self._steer_extras(w)
+            w.ref.flush_pokes()
+            c = w.ref.pending_contact if np.any(w.ref.pending_contact) else None
+            inputs[w.worm_id] = (
+                w.ref.vigor, w.ref.steer, w.ref.pheromone_level, w.ref.tail_mate_contact,
+                c, w.sex, w.stage, w.mated_recently_s > 0.0,
+            )
+        if inputs:
+            snaps = self.pool.step_all(dt, inputs)
+            prev = {w.worm_id: w.nodes.copy() for w in self.worms}
+            for w in self.worms:
+                if w.ref is not None and w.worm_id in snaps:
+                    w.ref.apply_snapshot(snaps[w.worm_id])
+                    self._sync_worm(w, dt)
+            self._separate_overlaps()
+            for w in self.worms:
+                p = prev.get(w.worm_id)
+                if p is not None and p.shape == w.nodes.shape:
+                    self.max_node_jump = max(self.max_node_jump, float(np.linalg.norm(w.nodes - p, axis=1).max()))
+        for w in self.worms:
+            self._aging_step(w, dt)
+        # remove corpses after a short while
+        keep = []
+        for w in self.worms:
+            if w.dead and w.dead_s > 25.0 and (len(self.worms) > 1 or self.eggs):
+                if w.worm_id == self.selected_id:
+                    alive = [x for x in self.worms if not x.dead and x is not w]
+                    if alive:
+                        self.selected_id = alive[0].worm_id
+                self.pool.remove_worm(w.worm_id)
+                continue
+            keep.append(w)
+        self.worms = keep
+
+    def _steer_extras(self, w: WormSpecimen):
+        ref = w.ref
+        steer = 0.0
+        if w.mode == "mega5m":
+            if w.mega is None and not w.mega_error:
+                w._ensure_mega()
+            if w.mega is not None:
+                odor, on_lawn = self.env.food_concentration(w.head_x, w.head_z)
+                sensory = {
+                    "odor_left": odor, "odor_right": odor, "odor_rise": 0.0, "odor_fall": 0.0,
+                    "nociception": 0.0, "touch_ant": 0.0, "touch_post": 0.0, "thermo": 0.0,
+                    "food_contact": 1.0 if on_lawn else 0.0,
+                    "brainstem_activity": float(np.mean(w.S)),
+                }
+                neuromod = {"dopamine": w.dopamine, "serotonin": w.serotonin,
+                            "octopamine": w.octopamine, "tyramine": w.tyramine}
+                ro = w.mega.step(sensory, neuromod, 0.8 if on_lawn else 0.0, 0.0, 0.02)
+                w.mega_prev_readout = dict(ro)
+                steer += clamp(0.08 * float(ro.get("steer", 0.0)), -0.08, 0.08)
+        # Biological worms have zero scripted muscle steering; pheromones enter sensory neurons only.
+        # Low-pass the extra head moment so steering never whips the nose
+        prev = getattr(w, "_steer_smooth", 0.0)
+        prev += (steer - prev) * 0.08
+        w._steer_smooth = prev
+        ref.steer = prev
